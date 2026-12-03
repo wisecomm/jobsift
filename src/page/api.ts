@@ -63,5 +63,5 @@ export function send<R extends Request>(
 export async function updatePosting(key: PostingKey, patch: PostingPatch): Promise<StoredPosting> {
   const result = await send({ type: 'updatePosting', key, patch })
   if (result.kind === 'updated') return result.posting
-  throw new Error(result.kind === 'expired' ? '마감된 공고는 상태를 바꿀 수 없습니다.' : '공고를 찾을 수 없습니다. 새로고침해 보세요.')
+  throw new Error('공고를 찾을 수 없습니다. 새로고침해 보세요.')
 }

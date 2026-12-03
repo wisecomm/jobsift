@@ -14,6 +14,8 @@ export interface ScoringDeps {
   minScore: number
   now: Date
   provider?: AiProvider
+  /** Optional batch size override (e.g. smaller batches for compact local models). */
+  batchSize?: number
   /** Persists exact batch token usage as each batch completes. */
   onUsage?: (usage: TokenUsage, scoredCount: number) => Promise<void> | void
   signal?: AbortSignal
@@ -39,14 +41,15 @@ const queueOrder = (a: PendingPosting, b: PendingPosting) =>
  * Drains the pending queue of every site batch by batch, so the batch size and request gap hold across sites. Each batch is committed as it finishes, and the first failed batch
  * ends the pass with the rest still queued, so there is no retry loop to burn the user's quota.
  */
-export async function scorePending(store: Store, { score, pace, minScore, now, onUsage, signal, onProgress, onBatchCommitted }: ScoringDeps): Promise<ScoringPass> {
+export async function scorePending(store: Store, { score, pace, minScore, now, batchSize, onUsage, signal, onProgress, onBatchCommitted }: ScoringDeps): Promise<ScoringPass> {
   const queue = (await store.listPending()).sort(queueOrder)
   const pass: ScoringPass = { scored: 0, kept: 0, lowScore: 0, pendingLeft: queue.length, error: null }
   const nowIso = now.toISOString()
+  const step = Math.max(1, Math.trunc(batchSize ?? BATCH_SIZE))
 
-  for (let start = 0; start < queue.length; start += BATCH_SIZE) {
+  for (let start = 0; start < queue.length; start += step) {
     if (signal?.aborted) break
-    const batch = queue.slice(start, start + BATCH_SIZE)
+    const batch = queue.slice(start, start + step)
     onProgress?.({ scored: pass.scored, total: queue.length })
     await pace()
     if (signal?.aborted) break

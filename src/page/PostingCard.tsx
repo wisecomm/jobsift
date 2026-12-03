@@ -55,9 +55,9 @@ export function PostingCard({ posting: p, now, onUpdate }: Props) {
 
         <div className="card-meta card-dates">
           <span className="meta-muted">등록: {formatDate(p.postedAt)}</span>
-          <span className={deadline.date ? 'meta-deadline' : 'meta-muted'}>
+          <span className={deadline.date && deadline.badge !== '마감' ? 'meta-deadline' : 'meta-muted'}>
             · 마감: {deadline.date ?? deadline.badge}
-            {deadline.date && deadline.urgent ? ` (${deadline.badge})` : ''}
+            {deadline.date && (deadline.urgent || deadline.badge === '마감') ? ` (${deadline.badge})` : ''}
           </span>
         </div>
 

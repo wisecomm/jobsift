@@ -1,15 +1,17 @@
 import { z } from 'zod'
 import type { AiProvider, AiSettings, AiSettingsView, SearchCriteria } from '../shared/types'
 import { criteriaChanged } from '../engine/criteria'
-import { DEFAULT_MIN_SCORE, DEFAULT_MODEL, DEFAULT_MODELS, DEFAULT_PROVIDER } from './constants'
+import { DEFAULT_MIN_SCORE, DEFAULT_MODELS, DEFAULT_PROVIDER, LOCAL_DEFAULT_ENDPOINT } from './constants'
+import { isValidLocalEndpoint, normalizeLocalEndpoint } from './local'
 
-const PROVIDERS: readonly AiProvider[] = ['gemini', 'exaone']
+const PROVIDERS: readonly AiProvider[] = ['local', 'gemini', 'exaone']
 
 export const DEFAULT_AI_SETTINGS: AiSettings = {
   provider: DEFAULT_PROVIDER,
   apiKey: '',
-  model: DEFAULT_MODEL,
-  keys: { gemini: '', exaone: '' },
+  model: DEFAULT_MODELS[DEFAULT_PROVIDER],
+  localEndpoint: LOCAL_DEFAULT_ENDPOINT,
+  keys: { local: '', gemini: '', exaone: '' },
   models: { ...DEFAULT_MODELS },
   minScore: DEFAULT_MIN_SCORE,
 }
@@ -22,18 +24,23 @@ export interface StorageArea {
   set(items: Record<string, unknown>): Promise<void>
 }
 
-const providerSchema = z.enum(['gemini', 'exaone'])
+const providerSchema = z.enum(['local', 'gemini', 'exaone'])
 const aiSchema = z.object({
   provider: providerSchema.optional(),
   apiKey: z.string(),
   model: z.string(),
-  keys: z.object({ gemini: z.string().optional(), exaone: z.string().optional() }).optional(),
-  models: z.object({ gemini: z.string().optional(), exaone: z.string().optional() }).optional(),
+  localEndpoint: z.string().optional(),
+  keys: z.object({ local: z.string().optional(), gemini: z.string().optional(), exaone: z.string().optional() }).optional(),
+  models: z.object({ local: z.string().optional(), gemini: z.string().optional(), exaone: z.string().optional() }).optional(),
   minScore: z.number(),
 })
 
-export const resolvedProvider = (settings: Pick<AiSettings, 'provider'>): AiProvider =>
-  settings.provider === 'exaone' ? 'exaone' : 'gemini'
+export function resolvedProvider(settings: Pick<AiSettings, 'provider'> & { apiKey?: string }): AiProvider {
+  if (settings.provider === 'local' || settings.provider === 'gemini' || settings.provider === 'exaone') {
+    return settings.provider
+  }
+  return (settings.apiKey ?? '').trim() !== '' ? 'gemini' : DEFAULT_PROVIDER
+}
 
 export function providerKey(settings: AiSettings, provider: AiProvider = resolvedProvider(settings)): string {
   const fromMap = settings.keys?.[provider]?.trim()
@@ -50,13 +57,16 @@ export function providerModel(settings: AiSettings, provider: AiProvider = resol
 export function normalizeAiSettings(settings: AiSettings): AiSettings {
   const provider = resolvedProvider(settings)
   const minScore = Math.round(settings.minScore)
+  const localEndpoint = normalizeLocalEndpoint(settings.localEndpoint)
   const keys: Record<AiProvider, string> = {
+    local: providerKey(settings, 'local'),
     gemini: providerKey(settings, 'gemini'),
     exaone: providerKey(settings, 'exaone'),
   }
   if (!settings.keys && settings.apiKey.trim() !== '') keys[provider] = settings.apiKey.trim()
 
   const models: Record<AiProvider, string> = {
+    local: providerModel(settings, 'local'),
     gemini: providerModel(settings, 'gemini'),
     exaone: providerModel(settings, 'exaone'),
   }
@@ -66,27 +76,37 @@ export function normalizeAiSettings(settings: AiSettings): AiSettings {
     provider,
     apiKey: keys[provider],
     model: models[provider],
+    localEndpoint,
     keys,
     models,
     minScore: Number.isFinite(minScore) ? Math.min(100, Math.max(0, minScore)) : DEFAULT_MIN_SCORE,
   }
 }
 
-export const aiEnabled = (settings: AiSettings) => settings.apiKey !== ''
+export function aiEnabled(settings: AiSettings): boolean {
+  const provider = resolvedProvider(settings)
+  if (provider === 'local') return isValidLocalEndpoint(settings.localEndpoint)
+  return settings.apiKey !== ''
+}
 
 export function toAiView(raw: AiSettings): AiSettingsView {
   const normalized = normalizeAiSettings(raw)
   const provider = resolvedProvider(normalized)
-  const hasKeyByProvider: Record<AiProvider, boolean> = { gemini: false, exaone: false }
+  const localEndpoint = normalizeLocalEndpoint(normalized.localEndpoint)
+  const hasKeyByProvider: Record<AiProvider, boolean> = {
+    local: isValidLocalEndpoint(localEndpoint),
+    gemini: Boolean(normalized.keys?.gemini),
+    exaone: Boolean(normalized.keys?.exaone),
+  }
   const modelsByProvider: Record<AiProvider, string> = { ...DEFAULT_MODELS }
   for (const p of PROVIDERS) {
-    hasKeyByProvider[p] = Boolean(normalized.keys?.[p])
     modelsByProvider[p] = normalized.models?.[p] || DEFAULT_MODELS[p]
   }
   return {
     provider,
-    hasKey: normalized.apiKey !== '',
+    hasKey: aiEnabled(normalized),
     model: normalized.model,
+    localEndpoint,
     hasKeyByProvider,
     modelsByProvider,
     minScore: normalized.minScore,
@@ -107,6 +127,7 @@ export interface AiInput {
   provider?: AiProvider
   apiKey: string
   model: string
+  localEndpoint?: string
   minScore: number
 }
 
@@ -114,11 +135,13 @@ export function mergeAiInput(saved: AiSettings, input: AiInput): AiSettings {
   const base = normalizeAiSettings(saved)
   const provider = input.provider ?? resolvedProvider(base)
   const nextKeys: Record<AiProvider, string> = {
+    local: base.keys?.local ?? '',
     gemini: base.keys?.gemini ?? '',
     exaone: base.keys?.exaone ?? '',
     [provider]: input.apiKey.trim() || providerKey(base, provider),
   }
   const nextModels: Record<AiProvider, string> = {
+    local: base.models?.local ?? DEFAULT_MODELS.local,
     gemini: base.models?.gemini ?? DEFAULT_MODELS.gemini,
     exaone: base.models?.exaone ?? DEFAULT_MODELS.exaone,
     [provider]: input.model.trim() || DEFAULT_MODELS[provider],
@@ -127,6 +150,7 @@ export function mergeAiInput(saved: AiSettings, input: AiInput): AiSettings {
     provider,
     apiKey: nextKeys[provider],
     model: nextModels[provider],
+    localEndpoint: input.localEndpoint !== undefined ? input.localEndpoint : base.localEndpoint,
     keys: nextKeys,
     models: nextModels,
     minScore: input.minScore,
@@ -137,6 +161,7 @@ export function clearProviderKey(saved: AiSettings, target?: AiProvider): AiSett
   const base = normalizeAiSettings(saved)
   const provider = target ?? resolvedProvider(base)
   const nextKeys: Record<AiProvider, string> = {
+    local: base.keys?.local ?? '',
     gemini: base.keys?.gemini ?? '',
     exaone: base.keys?.exaone ?? '',
     [provider]: '',
@@ -161,10 +186,12 @@ export function settingsChanged(before: SettingsSnapshot, after: SettingsSnapsho
   if (criteriaChanged(before.criteria, after.criteria)) return true
   if (aiEnabled(before.ai) !== aiEnabled(after.ai)) return true
   if (!aiEnabled(after.ai)) return false
+  const provider = resolvedProvider(after.ai)
   return (
     before.criteria.description.trim() !== after.criteria.description.trim() ||
     before.ai.minScore !== after.ai.minScore ||
-    resolvedProvider(before.ai) !== resolvedProvider(after.ai) ||
-    before.ai.model !== after.ai.model
+    resolvedProvider(before.ai) !== provider ||
+    before.ai.model !== after.ai.model ||
+    (provider === 'local' && normalizeLocalEndpoint(before.ai.localEndpoint) !== normalizeLocalEndpoint(after.ai.localEndpoint))
   )
 }

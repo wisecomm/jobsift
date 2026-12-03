@@ -12,6 +12,8 @@ export default defineManifest({
     'https://www.gojobs.go.kr/*',
     'https://generativelanguage.googleapis.com/*',
     'https://api.exaone.ai/*',
+    'http://localhost/*',
+    'http://127.0.0.1/*',
   ],
   background: { service_worker: 'src/background/service-worker.ts', type: 'module' },
   action: { default_title: 'JobSift' },

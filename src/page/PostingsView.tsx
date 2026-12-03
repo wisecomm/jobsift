@@ -27,10 +27,10 @@ export function PostingsView({ postings, hasCriteria, siteOrder, onUpdate, onOpe
   const change = (patch: Partial<ListView>) => setView((v) => ({ ...v, ...patch, page: 1 }))
   const selection = useMemo(() => selectPostings(postings, view), [postings, view])
   const kpi = useMemo(() => {
-    const counts = { new: 0, active: 0, saved: 0, applied: 0, dismissed: 0, expired: 0 }
+    const counts = { new: 0, active: 0, saved: 0, applied: 0, dismissed: 0 }
     for (const p of postings) {
       counts[p.status]++
-      if (p.status !== 'dismissed' && p.status !== 'expired') counts.active++
+      if (p.status !== 'dismissed') counts.active++
     }
     return counts
   }, [postings])
@@ -67,10 +67,8 @@ export function PostingsView({ postings, hasCriteria, siteOrder, onUpdate, onOpe
           <strong className="kpi-value kpi-applied">{kpi.applied.toLocaleString('ko-KR')}</strong>
         </div>
         <div className="kpi-card">
-          <span className="kpi-label">확인완료 / 마감됨</span>
-          <strong className="kpi-value kpi-archived">
-            {kpi.dismissed.toLocaleString('ko-KR')} / {kpi.expired.toLocaleString('ko-KR')}
-          </strong>
+          <span className="kpi-label">확인완료</span>
+          <strong className="kpi-value kpi-archived">{kpi.dismissed.toLocaleString('ko-KR')}</strong>
         </div>
       </div>
 

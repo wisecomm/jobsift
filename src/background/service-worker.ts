@@ -1,5 +1,6 @@
 import { adapterIds, adapters } from '../adapter/registry'
-import { EXAONE_REQUEST_GAP_MS, REQUEST_GAP_MS } from '../ai/constants'
+import { BATCH_SIZE, EXAONE_REQUEST_GAP_MS, LOCAL_BATCH_SIZE, LOCAL_REQUEST_GAP_MS, REQUEST_GAP_MS } from '../ai/constants'
+import { probeLocalServer, pullOllamaModel } from '../ai/localSetup'
 import { formatAiError } from '../ai/parseScores'
 import { checkProviderKey, scoreWithProvider } from '../ai/provider'
 import { createPacer } from '../ai/pacer'
@@ -133,7 +134,8 @@ async function scoringDeps(
     minScore: ai.minScore,
     now: new Date(),
     provider,
-    pace: () => pace(provider === 'exaone' ? EXAONE_REQUEST_GAP_MS : REQUEST_GAP_MS),
+    batchSize: provider === 'local' ? LOCAL_BATCH_SIZE : BATCH_SIZE,
+    pace: () => pace(provider === 'local' ? LOCAL_REQUEST_GAP_MS : provider === 'exaone' ? EXAONE_REQUEST_GAP_MS : REQUEST_GAP_MS),
     signal: options?.signal,
     onProgress: ({ scored, total }) => options?.onProgress?.(`AI 채점 중 (${scored}/${total}건)…`),
     onBatchCommitted: options?.onBatchCommitted,
@@ -251,10 +253,42 @@ async function handle(request: Request, onProgress?: (text: string) => void, onC
       const saved = await loadAiSettings(chrome.storage.local)
       const provider = request.provider ?? resolvedProvider(saved)
       const key = request.apiKey.trim() || providerKey(saved, provider)
-      const settings = normalizeAiSettings({ ...saved, provider, apiKey: key, model: request.model, keys: { ...saved.keys, [provider]: key }, models: { ...saved.models, [provider]: request.model } })
-      if (!aiEnabled(settings)) return { ok: false, message: 'API 키를 먼저 입력해 주세요.' }
+      const localEndpoint = request.localEndpoint !== undefined ? request.localEndpoint : saved.localEndpoint
+      const settings = normalizeAiSettings({
+        ...saved,
+        provider,
+        apiKey: key,
+        model: request.model,
+        localEndpoint,
+        keys: { ...saved.keys, [provider]: key },
+        models: { ...saved.models, [provider]: request.model },
+      })
+      if (!aiEnabled(settings)) {
+        return {
+          ok: false,
+          message: provider === 'local' ? '올바른 로컬 AI 서버 주소를 입력해 주세요.' : 'API 키를 먼저 입력해 주세요.',
+        }
+      }
       const result = await checkProviderKey(settings, { fetch: (url, init) => fetch(url, init) })
       return result.kind === 'ok' ? { ok: true } : { ok: false, message: formatAiError(result.error, provider) }
+    }
+    case 'probeLocalAi': {
+      const saved = await loadAiSettings(chrome.storage.local)
+      const endpoint = request.localEndpoint !== undefined ? request.localEndpoint : saved.localEndpoint
+      return probeLocalServer(endpoint, request.model, { fetch: (url, init) => fetch(url, init) })
+    }
+    case 'pullLocalModel': {
+      const saved = await loadAiSettings(chrome.storage.local)
+      const endpoint = request.localEndpoint !== undefined ? request.localEndpoint : saved.localEndpoint
+      const stop = keepServiceWorkerAlive()
+      try {
+        return await pullOllamaModel(endpoint, request.model, {
+          fetch: (url, init) => fetch(url, init),
+          onProgress,
+        })
+      } finally {
+        stop()
+      }
     }
     case 'getSiteSettings': {
       const [settings, runs, criteria, store] = await Promise.all([
@@ -306,15 +340,20 @@ async function handle(request: Request, onProgress?: (text: string) => void, onC
         onProgress?.('AI 채점 준비 중…')
         const [criteria, ai, store] = await Promise.all([readCriteria(), loadAiSettings(chrome.storage.local), storePromise])
         const deps = await scoringDeps(criteria, { signal, onProgress, onBatchCommitted: onCommitted })
-        if (!deps) return { scored: 0, kept: 0, lowScore: 0, pendingLeft: (await store.listPending()).length, error: 'AI 채점이 꺼져 있습니다. 조건 설정에서 API 키를 저장해 주세요.' }
+        if (!deps) return { scored: 0, kept: 0, lowScore: 0, pendingLeft: (await store.listPending()).length, error: 'AI 채점이 꺼져 있습니다. 조건 설정에서 로컬 AI 또는 API 키를 설정해 주세요.' }
         const pass = await scorePending(store, deps)
         await addSiteRunUsage(chrome.storage.local, pass.usageBySite)
         return toScoringSummary(pass, resolvedProvider(ai))
       }, onProgress)
     case 'pendingCount':
       return (await (await storePromise).listPending()).length
-    case 'listPostings':
-      return (await storePromise).listPostings()
+    case 'listPostings': {
+      const store = await storePromise
+      const now = new Date()
+      await store.markExpired(undefined, now)
+      await store.pruneDismissed(undefined, now)
+      return store.listPostings()
+    }
     case 'updatePosting':
       // Not queued behind a collection: the store transaction already makes each update atomic, and the UI must stay responsive.
       return (await storePromise).updatePosting(request.key, request.patch, new Date())

@@ -4,6 +4,7 @@ import type {
   AiSettingsView,
   AiUsageRecord,
   CollectionReport,
+  LocalSetupState,
   PostingKey,
   PostingPatch,
   ScoringSummary,
@@ -23,7 +24,9 @@ export type Request =
   | { type: 'saveSettings'; criteria: SearchCriteria; ai: AiInput }
   | { type: 'deleteAiKey'; provider?: AiProvider }
   /** An empty `apiKey` checks the saved key. */
-  | { type: 'checkAiKey'; provider?: AiProvider; apiKey: string; model: string }
+  | { type: 'checkAiKey'; provider?: AiProvider; apiKey: string; model: string; localEndpoint?: string }
+  | { type: 'probeLocalAi'; localEndpoint?: string; model: string }
+  | { type: 'pullLocalModel'; localEndpoint?: string; model: string }
   | { type: 'getSiteSettings' }
   /** Refused when it would leave no site on. */
   | {
@@ -66,6 +69,8 @@ export interface ResponseData {
   saveSettings: SettingsResult
   deleteAiKey: SettingsResult
   checkAiKey: { ok: true } | { ok: false; message: string }
+  probeLocalAi: LocalSetupState
+  pullLocalModel: { ok: true } | { ok: false; message: string }
   getSiteSettings: SiteSettingsView
   saveSiteSettings: SiteSettings
   collect: CollectionReport

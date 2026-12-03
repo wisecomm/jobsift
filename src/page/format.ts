@@ -205,7 +205,7 @@ export function runStatusLine(run: SiteRunStatus | undefined): string {
 export function headerAiLabel(ai: Pick<AiSettingsView, 'provider' | 'hasKey' | 'model'> | null | undefined): string | null {
   if (!ai) return null
   if (!ai.hasKey) return 'AI 미사용'
-  const name = ai.provider === 'exaone' ? 'EXAONE' : 'Gemini'
+  const name = ai.provider === 'local' ? '로컬 AI' : ai.provider === 'exaone' ? 'EXAONE' : 'Gemini'
   const model = ai.model.trim()
   return model ? `${name} (${model})` : name
 }

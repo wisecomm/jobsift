@@ -27,26 +27,28 @@ function memoryArea(): StorageArea & { data: Record<string, unknown> } {
 const ai = (over: Partial<AiSettings> = {}) => normalizeAiSettings({ apiKey: KEY, model: 'm', minScore: 60, ...over })
 
 describe('AI settings storage', () => {
-  it('falls back to defaults: gemini provider, no keys, default models, minScore 60', async () => {
+  it('falls back to defaults: local provider (EXAONE 3.5 2.4B), no keys, default models, minScore 60', async () => {
     expect(await loadAiSettings(memoryArea())).toEqual({
-      provider: 'gemini',
+      provider: 'local',
       apiKey: '',
-      model: 'gemini-3.5-flash-lite',
-      keys: { gemini: '', exaone: '' },
-      models: { gemini: 'gemini-3.5-flash-lite', exaone: 'k-exaone_v2.5' },
+      model: 'exaone3.5:2.4b',
+      localEndpoint: 'http://localhost:11434/v1/chat/completions',
+      keys: { local: '', gemini: '', exaone: '' },
+      models: { local: 'exaone3.5:2.4b', gemini: 'gemini-3.5-flash-lite', exaone: 'k-exaone_v2.5' },
       minScore: 60,
     })
   })
 
-  it('round-trips and normalizes', async () => {
+  it('round-trips and normalizes legacy Gemini settings without provider field', async () => {
     const area = memoryArea()
     await storeAiSettings(area, normalizeAiSettings({ apiKey: ` ${KEY} `, model: '  ', minScore: 140.4 }))
     expect(await loadAiSettings(area)).toEqual({
       provider: 'gemini',
       apiKey: KEY,
       model: 'gemini-3.5-flash-lite',
-      keys: { gemini: KEY, exaone: '' },
-      models: { gemini: 'gemini-3.5-flash-lite', exaone: 'k-exaone_v2.5' },
+      localEndpoint: 'http://localhost:11434/v1/chat/completions',
+      keys: { local: '', gemini: KEY, exaone: '' },
+      models: { local: 'exaone3.5:2.4b', gemini: 'gemini-3.5-flash-lite', exaone: 'k-exaone_v2.5' },
       minScore: 100,
     })
   })
@@ -65,27 +67,30 @@ describe('the page view', () => {
       provider: 'gemini',
       hasKey: true,
       model: 'm',
-      hasKeyByProvider: { gemini: true, exaone: true },
-      modelsByProvider: { gemini: 'm', exaone: 'k-exaone_v2.5' },
+      localEndpoint: 'http://localhost:11434/v1/chat/completions',
+      hasKeyByProvider: { local: true, gemini: true, exaone: true },
+      modelsByProvider: { local: 'exaone3.5:2.4b', gemini: 'm', exaone: 'k-exaone_v2.5' },
       minScore: 60,
     })
     expect(JSON.stringify(view)).not.toContain(KEY)
     expect(JSON.stringify(view)).not.toContain(EXAONE_KEY)
-    expect(toAiView(ai({ apiKey: '' })).hasKey).toBe(false)
+    expect(toAiView(ai({ provider: 'gemini', apiKey: '' })).hasKey).toBe(false)
+    expect(toAiView(ai({ provider: 'local', apiKey: '' })).hasKey).toBe(true)
   })
 })
 
 describe('the view built from stored settings', () => {
   it('carries no key, even when the stored key is long and distinctive', async () => {
     const area = memoryArea()
-    await storeAiSettings(area, mergeAiInput(await loadAiSettings(area), { apiKey: KEY, model: '', minScore: 55 }))
+    await storeAiSettings(area, mergeAiInput(await loadAiSettings(area), { provider: 'gemini', apiKey: KEY, model: '', minScore: 55 }))
     const view = toAiView(await loadAiSettings(area))
     expect(view).toEqual({
       provider: 'gemini',
       hasKey: true,
       model: 'gemini-3.5-flash-lite',
-      hasKeyByProvider: { gemini: true, exaone: false },
-      modelsByProvider: { gemini: 'gemini-3.5-flash-lite', exaone: 'k-exaone_v2.5' },
+      localEndpoint: 'http://localhost:11434/v1/chat/completions',
+      hasKeyByProvider: { local: true, gemini: true, exaone: false },
+      modelsByProvider: { local: 'exaone3.5:2.4b', gemini: 'gemini-3.5-flash-lite', exaone: 'k-exaone_v2.5' },
       minScore: 55,
     })
     expect(JSON.stringify(view)).not.toContain(KEY)
@@ -99,14 +104,14 @@ describe('mergeAiInput and clearProviderKey', () => {
   })
 
   it('stores and clears Gemini and EXAONE keys independently when switching the active default provider', () => {
-    const withGemini = mergeAiInput(ai({ apiKey: '' }), { provider: 'gemini', apiKey: KEY, model: '', minScore: 60 })
+    const withGemini = mergeAiInput(ai({ provider: 'gemini', apiKey: '' }), { provider: 'gemini', apiKey: KEY, model: '', minScore: 60 })
     const withExaoneDefault = mergeAiInput(withGemini, { provider: 'exaone', apiKey: EXAONE_KEY, model: '', minScore: 65 })
     expect(withExaoneDefault).toMatchObject({
       provider: 'exaone',
       apiKey: EXAONE_KEY,
       model: 'k-exaone_v2.5',
-      keys: { gemini: KEY, exaone: EXAONE_KEY },
-      models: { gemini: 'gemini-3.5-flash-lite', exaone: 'k-exaone_v2.5' },
+      keys: { local: '', gemini: KEY, exaone: EXAONE_KEY },
+      models: { local: 'exaone3.5:2.4b', gemini: 'gemini-3.5-flash-lite', exaone: 'k-exaone_v2.5' },
       minScore: 65,
     })
 
@@ -116,32 +121,36 @@ describe('mergeAiInput and clearProviderKey', () => {
     expect(backToGemini.keys?.exaone).toBe(EXAONE_KEY)
 
     const clearedExaone = clearProviderKey(backToGemini, 'exaone')
-    expect(clearedExaone.keys).toEqual({ gemini: KEY, exaone: '' })
+    expect(clearedExaone.keys).toEqual({ local: '', gemini: KEY, exaone: '' })
     expect(clearedExaone.apiKey).toBe(KEY)
   })
 })
 
 describe('settingsChanged', () => {
-  const base = { criteria: criteria({ description: '전산' }), ai: ai() }
+  const base = { criteria: criteria({ description: '전산' }), ai: ai({ provider: 'gemini' }) }
 
   it('is false when nothing relevant differs', () => {
-    expect(settingsChanged(base, { criteria: criteria({ description: ' 전산 ' }), ai: ai({ apiKey: 'other-key' }) })).toBe(false)
+    expect(settingsChanged(base, { criteria: criteria({ description: ' 전산 ' }), ai: ai({ provider: 'gemini', apiKey: 'other-key' }) })).toBe(false)
   })
 
   it('notices turning AI on or off', () => {
-    expect(settingsChanged(base, { ...base, ai: ai({ apiKey: '' }) })).toBe(true)
-    expect(settingsChanged({ ...base, ai: ai({ apiKey: '' }) }, base)).toBe(true)
+    expect(settingsChanged(base, { ...base, ai: ai({ provider: 'gemini', apiKey: '' }) })).toBe(true)
+    expect(settingsChanged({ ...base, ai: ai({ provider: 'gemini', apiKey: '' }) }, base)).toBe(true)
   })
 
-  it('notices description, minScore and model changes while AI is on', () => {
+  it('notices description, minScore, model and localEndpoint changes while AI is on', () => {
     expect(settingsChanged(base, { ...base, criteria: criteria({ description: '회계' }) })).toBe(true)
-    expect(settingsChanged(base, { ...base, ai: ai({ minScore: 70 }) })).toBe(true)
-    expect(settingsChanged(base, { ...base, ai: ai({ model: 'other' }) })).toBe(true)
+    expect(settingsChanged(base, { ...base, ai: ai({ provider: 'gemini', minScore: 70 }) })).toBe(true)
+    expect(settingsChanged(base, { ...base, ai: ai({ provider: 'gemini', model: 'other' }) })).toBe(true)
+    const localBase = { criteria: criteria({ description: '전산' }), ai: ai({ provider: 'local', apiKey: '', localEndpoint: 'http://localhost:11434' }) }
+    expect(
+      settingsChanged(localBase, { ...localBase, ai: ai({ provider: 'local', apiKey: '', localEndpoint: 'http://localhost:1234' }) }),
+    ).toBe(true)
   })
 
   it('ignores those three while AI is off, since they change nothing', () => {
-    const off = { criteria: criteria({ description: '전산' }), ai: ai({ apiKey: '' }) }
-    expect(settingsChanged(off, { criteria: criteria({ description: '회계' }), ai: ai({ apiKey: '', minScore: 10, model: 'z' }) })).toBe(false)
+    const off = { criteria: criteria({ description: '전산' }), ai: ai({ provider: 'gemini', apiKey: '' }) }
+    expect(settingsChanged(off, { criteria: criteria({ description: '회계' }), ai: ai({ provider: 'gemini', apiKey: '', minScore: 10, model: 'z' }) })).toBe(false)
   })
 
   it('still notices a rule change', () => {

@@ -173,6 +173,7 @@ describe('headerAiLabel', () => {
   it('formats the active AI provider and model, or indicates AI is off', () => {
     expect(headerAiLabel(null)).toBeNull()
     expect(headerAiLabel({ provider: 'gemini', hasKey: false, model: 'gemini-3.5-flash-lite' })).toBe('AI 미사용')
+    expect(headerAiLabel({ provider: 'local', hasKey: true, model: 'exaone3.5:2.4b' })).toBe('로컬 AI (exaone3.5:2.4b)')
     expect(headerAiLabel({ provider: 'gemini', hasKey: true, model: 'gemini-3.5-flash-lite' })).toBe('Gemini (gemini-3.5-flash-lite)')
     expect(headerAiLabel({ provider: 'exaone', hasKey: true, model: 'k-exaone_v2.5' })).toBe('EXAONE (k-exaone_v2.5)')
   })

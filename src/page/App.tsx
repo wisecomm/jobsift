@@ -217,11 +217,22 @@ export function App() {
     return `${label} 키를 삭제했습니다.${removedNote(removed)}`
   }
 
-  async function checkKey(provider: NonNullable<typeof ai>['provider'], apiKey: string, model: string): Promise<string> {
-    const result = await send({ type: 'checkAiKey', provider, apiKey, model })
+  async function checkKey(
+    provider: NonNullable<typeof ai>['provider'],
+    apiKey: string,
+    model: string,
+    localEndpoint?: string,
+  ): Promise<string> {
+    const result = await send({ type: 'checkAiKey', provider, apiKey, model, localEndpoint })
     if (!result.ok) throw new Error(result.message)
-    return '키가 정상적으로 동작합니다.'
+    return provider === 'local' ? '로컬 AI 서버와 정상적으로 연결되었습니다.' : '키가 정상적으로 동작합니다.'
   }
+
+  const probeLocal = (localEndpoint: string, model: string) =>
+    send({ type: 'probeLocalAi', localEndpoint, model })
+
+  const pullLocalModel = (localEndpoint: string, model: string, onProgress: (text: string) => void) =>
+    send({ type: 'pullLocalModel', localEndpoint, model }, onProgress)
 
   async function clearUsage(): Promise<string> {
     setAiUsage(await send({ type: 'clearAiUsage' }))
@@ -324,6 +335,7 @@ export function App() {
         onContinueCollect={(site, keyword) => void continueCollect(site, keyword)}
         onResetCollect={() => void resetCollect()}
         onScorePending={() => void scoreWaiting()}
+        onOpenSettings={() => setTab('settings')}
         onCancel={cancelWork}
       />
       {error && (
@@ -357,6 +369,8 @@ export function App() {
                 onDeleteKey={deleteKey}
                 onCheckKey={checkKey}
                 onClearAiUsage={clearUsage}
+                onProbeLocal={probeLocal}
+                onPullLocalModel={pullLocalModel}
               />
             </div>
             <div hidden={tab !== 'sites'}>

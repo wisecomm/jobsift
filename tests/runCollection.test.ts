@@ -151,21 +151,24 @@ describe('runCollection', () => {
     expect((await store.listPostings('jobkorea')).map((p) => p.externalId).sort()).toEqual(['1', '3', '4'])
   })
 
-  it('marks open postings past their deadline as expired and leaves the rest', async () => {
+  it('moves expired new postings to dismissed, keeps saved/applied, and prunes dismissed older than 7 days', async () => {
     const store = await freshStore()
     const past = '2026-11-10T00:00:00+09:00'
+    const recentUpdated = new Date(NOW.getTime() - 3 * 86_400_000).toISOString()
+    const oldUpdated = new Date(NOW.getTime() - 8 * 86_400_000).toISOString()
     await store.putPosting(stored('1', { deadline: past }))
     await store.putPosting(stored('2', { deadline: past, status: 'saved' }))
     await store.putPosting(stored('3', { deadline: past, status: 'applied' }))
-    await store.putPosting(stored('4', { deadline: past, status: 'dismissed' }))
+    await store.putPosting(stored('4', { deadline: past, status: 'dismissed', updatedAt: recentUpdated }))
     await store.putPosting(stored('5', { deadline: null }))
+    await store.putPosting(stored('6', { deadline: past, status: 'dismissed', updatedAt: oldUpdated }))
     const s = site({ [pageUrl('전산')]: fakePage([], 1) })
 
     const summary = await runCollection(adapter, criteria(), store, s.deps(NOW))
 
-    expect(summary.expiredMarked).toBe(2)
+    expect(summary.expiredMarked).toBe(1)
     const statuses = Object.fromEntries((await store.listPostings('jobkorea')).map((p) => [p.externalId, p.status]))
-    expect(statuses).toEqual({ 1: 'expired', 2: 'expired', 3: 'applied', 4: 'dismissed', 5: 'new' })
+    expect(statuses).toEqual({ 1: 'dismissed', 2: 'saved', 3: 'applied', 4: 'dismissed', 5: 'new' })
   })
 
   it('prunes discards past their deadline and deadline-less ones older than 60 days', async () => {

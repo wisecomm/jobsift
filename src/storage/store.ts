@@ -1,5 +1,8 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
+import { DAY_MS } from '../shared/date'
 import { postingSources, type CollectState, type DiscardRecord, type PendingPosting, type PostingKey, type PostingPatch, type StoredPosting, type UpdateResult } from '../shared/types'
+
+export const DISMISSED_RETENTION_DAYS = 7
 
 export interface Store {
   /** Every site's postings when `site` is omitted. */
@@ -9,10 +12,12 @@ export interface Store {
   /** Stores the posting only if its key is free, so a re-collect never resets status or memo. Returns whether it was stored. */
   addPosting(posting: StoredPosting): Promise<boolean>
   deletePosting(key: PostingKey): Promise<void>
-  /** Read-modify-write in one transaction. An expired posting refuses a status change, so the rule holds for every caller. */
+  /** Read-modify-write in one transaction. */
   updatePosting(key: PostingKey, patch: PostingPatch, now: Date): Promise<UpdateResult>
-  /** Marks open postings past their deadline as expired in one transaction, so a status or memo edit made meanwhile is not overwritten. Returns how many changed. */
-  markExpired(site: string, now: Date): Promise<number>
+  /** Moves past-deadline `new` postings (and any legacy `expired` records) to `dismissed` in one transaction. Keeps `saved` and `applied` untouched. Returns how many changed. */
+  markExpired(site: string | undefined, now: Date): Promise<number>
+  /** Deletes `dismissed` postings whose `updatedAt` is older than `DISMISSED_RETENTION_DAYS` (7 days). Returns how many were deleted. */
+  pruneDismissed(site: string | undefined, now: Date): Promise<number>
 
   listDiscards(site: string): Promise<DiscardRecord[]>
   putDiscard(record: DiscardRecord): Promise<void>
@@ -78,7 +83,6 @@ export async function openStore(name = DB_NAME): Promise<Store> {
       const tx = db.transaction('postings', 'readwrite')
       const current = await tx.store.get(keyOf(key))
       if (!current) return { kind: 'not-found' }
-      if (patch.status !== undefined && current.status === 'expired') return { kind: 'expired' }
       const posting: StoredPosting = {
         ...current,
         status: patch.status ?? current.status,
@@ -92,15 +96,33 @@ export async function openStore(name = DB_NAME): Promise<Store> {
     async markExpired(site, now) {
       const tx = db.transaction('postings', 'readwrite')
       let marked = 0
+      const nowIso = now.toISOString()
+      const nowMs = now.getTime()
       for (const posting of await tx.store.getAll()) {
-        if (!postingSources(posting).some((s) => s.site === site)) continue
-        const open = posting.status === 'new' || posting.status === 'saved'
-        if (!open || posting.deadline === null || Date.parse(posting.deadline) >= now.getTime()) continue
-        await tx.store.put({ ...posting, status: 'expired', updatedAt: now.toISOString() })
+        if (site !== undefined && !postingSources(posting).some((s) => s.site === site)) continue
+        const isLegacyExpired = (posting.status as string) === 'expired'
+        const isExpiredNew = posting.status === 'new' && posting.deadline !== null && Date.parse(posting.deadline) < nowMs
+        if (!isLegacyExpired && !isExpiredNew) continue
+        await tx.store.put({ ...posting, status: 'dismissed', updatedAt: nowIso })
         marked++
       }
       await tx.done
       return marked
+    },
+    async pruneDismissed(site, now) {
+      const tx = db.transaction('postings', 'readwrite')
+      const cutoff = now.getTime() - DISMISSED_RETENTION_DAYS * DAY_MS
+      let deleted = 0
+      for (const posting of await tx.store.getAll()) {
+        if (site !== undefined && !postingSources(posting).some((s) => s.site === site)) continue
+        if (posting.status !== 'dismissed') continue
+        const updatedMs = Date.parse(posting.updatedAt)
+        if (!Number.isFinite(updatedMs) || updatedMs >= cutoff) continue
+        await tx.store.delete(keyOf(posting))
+        deleted++
+      }
+      await tx.done
+      return deleted
     },
 
     listDiscards: (site) => db.getAll('discards', siteRange(site)),

@@ -64,7 +64,6 @@ export function selectPostings(postings: readonly StoredPosting[], view: ListVie
     saved: 0,
     applied: 0,
     dismissed: 0,
-    expired: 0,
     all: filtered.length,
   }
   for (const p of filtered) counts[p.status]++
@@ -74,7 +73,7 @@ export function selectPostings(postings: readonly StoredPosting[], view: ListVie
     view.status === 'all'
       ? filtered
       : view.status === 'active'
-        ? filtered.filter((p) => p.status !== 'dismissed' && p.status !== 'expired')
+        ? filtered.filter((p) => p.status !== 'dismissed')
         : filtered.filter((p) => p.status === view.status)
   ).sort(compare)
 

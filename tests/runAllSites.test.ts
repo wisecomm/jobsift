@@ -80,7 +80,7 @@ describe('runAllSites', () => {
   it('reports a site that throws and still runs the others', async () => {
     const store = await freshStore()
     const w = web({ [SECOND]: items([1]) })
-    const broken = { ...store, markExpired: (site: string, now: Date) => (site === 'jobkorea' ? Promise.reject(new Error('저장소 오류')) : store.markExpired(site, now)) }
+    const broken = { ...store, markExpired: (site: string | undefined, now: Date) => (site === 'jobkorea' ? Promise.reject(new Error('저장소 오류')) : store.markExpired(site, now)) }
 
     const report = await runAllSites([first, second], criteria(), broken, w.deps)
 

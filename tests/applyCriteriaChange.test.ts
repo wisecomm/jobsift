@@ -53,7 +53,7 @@ describe('applyCriteriaChange with AI on', () => {
     const store = await freshStore()
     await store.putPosting(stored('new', { score: 80, scoreReason: '이유' }))
     await store.putPosting(stored('memo', { memo: '적어 둠', score: 70, scoreReason: '이유' }))
-    for (const status of ['saved', 'applied', 'dismissed', 'expired'] as const) await store.putPosting(stored(status, { status, score: 90, scoreReason: '이유' }))
+    for (const status of ['saved', 'applied', 'dismissed'] as const) await store.putPosting(stored(status, { status, score: 90, scoreReason: '이유' }))
     await store.putPending(queuedPosting('pending-ok'))
     await store.putDiscard({ site: 'jobkorea', externalId: 'low', reason: { gate: 'lowScore', score: 3 }, discardedAt: 'x', deadline: null })
     await store.putCollectState({ site: 'jobkorea', keyword: '전산', lastCollectedAt: 'x' })
@@ -69,7 +69,6 @@ describe('applyCriteriaChange with AI on', () => {
       saved: ['saved', 90],
       applied: ['applied', 90],
       dismissed: ['dismissed', 90],
-      expired: ['expired', 90],
     })
     expect(await store.listDiscards('jobkorea')).toEqual([])
     expect(await store.getCollectState('jobkorea', '전산')).toBeUndefined()

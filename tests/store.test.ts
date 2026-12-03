@@ -145,23 +145,67 @@ describe('updatePosting', () => {
     expect(await store.getPosting(key)).toMatchObject({ status: 'applied', memo: '서류 마감 전에 제출' })
   })
 
-  it('refuses a status change on an expired posting and leaves it as it was', async () => {
-    const store = await freshStore()
-    await store.putPosting({ ...stored('1'), status: 'expired' })
-    expect(await store.updatePosting(key, { status: 'saved', memo: '새 메모' }, now)).toEqual({ kind: 'expired' })
-    expect(await store.getPosting(key)).toMatchObject({ status: 'expired', memo: '' })
-  })
-
-  it('still lets an expired posting take a memo', async () => {
-    const store = await freshStore()
-    await store.putPosting({ ...stored('1'), status: 'expired' })
-    expect((await store.updatePosting(key, { memo: '참고용' }, now)).kind).toBe('updated')
-    expect(await store.getPosting(key)).toMatchObject({ status: 'expired', memo: '참고용' })
-  })
-
   it('reports an unknown key and writes nothing', async () => {
     const store = await freshStore()
     expect(await store.updatePosting(key, { status: 'saved' }, now)).toEqual({ kind: 'not-found' })
     expect(await store.listPostings('jobkorea')).toEqual([])
+  })
+})
+
+describe('markExpired and pruneDismissed', () => {
+  const now = new Date('2026-11-20T12:00:00+09:00')
+  const past = '2026-11-19T23:59:59+09:00'
+  const future = '2026-11-25T23:59:59+09:00'
+
+  it('moves expired new postings and legacy expired records to dismissed while keeping saved and applied untouched', async () => {
+    const store = await freshStore()
+    await store.putPosting({ ...stored('new-past'), deadline: past })
+    await store.putPosting({ ...stored('new-future'), deadline: future })
+    await store.putPosting({ ...stored('saved-past'), status: 'saved', deadline: past })
+    await store.putPosting({ ...stored('applied-past'), status: 'applied', deadline: past })
+    await store.putPosting({ ...stored('legacy-expired'), status: 'expired' as never, deadline: past })
+    await store.putPosting({ ...stored('saramin-past', 'saramin'), deadline: past })
+
+    expect(await store.markExpired('jobkorea', now)).toBe(2)
+    expect(await store.getPosting({ site: 'jobkorea', externalId: 'new-past' })).toMatchObject({
+      status: 'dismissed',
+      updatedAt: now.toISOString(),
+    })
+    expect(await store.getPosting({ site: 'jobkorea', externalId: 'legacy-expired' })).toMatchObject({
+      status: 'dismissed',
+      updatedAt: now.toISOString(),
+    })
+    expect((await store.getPosting({ site: 'jobkorea', externalId: 'saved-past' }))?.status).toBe('saved')
+    expect((await store.getPosting({ site: 'jobkorea', externalId: 'new-future' }))?.status).toBe('new')
+    expect((await store.getPosting({ site: 'jobkorea', externalId: 'applied-past' }))?.status).toBe('applied')
+    expect((await store.getPosting({ site: 'saramin', externalId: 'saramin-past' }))?.status).toBe('new')
+
+    // Omitting site sweeps every remaining site.
+    expect(await store.markExpired(undefined, now)).toBe(1)
+    expect((await store.getPosting({ site: 'saramin', externalId: 'saramin-past' }))?.status).toBe('dismissed')
+  })
+
+  it('deletes dismissed postings older than 7 days and keeps recent dismissed and non-dismissed postings', async () => {
+    const store = await freshStore()
+    const eightDaysAgo = new Date(now.getTime() - 8 * 86_400_000).toISOString()
+    const sixDaysAgo = new Date(now.getTime() - 6 * 86_400_000).toISOString()
+    await store.putPosting({ ...stored('old-dismissed'), status: 'dismissed', updatedAt: eightDaysAgo })
+    await store.putPosting({ ...stored('recent-dismissed'), status: 'dismissed', updatedAt: sixDaysAgo })
+    await store.putPosting({ ...stored('old-new'), status: 'new', updatedAt: eightDaysAgo })
+    await store.putPosting({ ...stored('old-saved'), status: 'saved', updatedAt: eightDaysAgo })
+    await store.putPosting({ ...stored('old-applied'), status: 'applied', updatedAt: eightDaysAgo })
+    await store.putPosting({ ...stored('old-saramin', 'saramin'), status: 'dismissed', updatedAt: eightDaysAgo })
+
+    expect(await store.pruneDismissed('jobkorea', now)).toBe(1)
+    expect((await store.listPostings('jobkorea')).map((p) => p.externalId).sort()).toEqual([
+      'old-applied',
+      'old-new',
+      'old-saved',
+      'recent-dismissed',
+    ])
+    expect(await store.getPosting({ site: 'saramin', externalId: 'old-saramin' })).toBeDefined()
+
+    expect(await store.pruneDismissed(undefined, now)).toBe(1)
+    expect(await store.getPosting({ site: 'saramin', externalId: 'old-saramin' })).toBeUndefined()
   })
 })

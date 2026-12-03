@@ -46,6 +46,7 @@ async function pruneDiscards(store: Store, site: string, now: Date): Promise<voi
 
 async function prepareSite(store: Store, site: string, keywords: readonly string[], now: Date) {
   const expiredMarked = await store.markExpired(site, now)
+  await store.pruneDismissed(site, now)
   await pruneDiscards(store, site, now)
 
   const knownIds = await store.knownIds(site)

@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react'
 import type { AiInput } from '../ai/settings'
 import { EMPLOYMENT_TYPE_OPTIONS } from '../shared/employment'
 import type { AiProvider, AiSettingsView, AiUsageRecord, CareerFilter, EmploymentType, SearchCriteria } from '../shared/types'
-import { AI_PROVIDER_LABELS, DEFAULT_MODELS } from '../ai/constants'
+import { AI_PROVIDER_LABELS, DEFAULT_MODELS, LOCAL_DEFAULT_ENDPOINT } from '../ai/constants'
+import type { LocalSetupState } from '../shared/types'
 import { formatDateTime } from './format'
+import { LocalAiSetup } from './LocalAiSetup'
 import { SAMPLE_DESCRIPTIONS } from './sampleDescriptions'
 
 interface Props {
@@ -12,27 +14,45 @@ interface Props {
   aiUsage: AiUsageRecord | null
   /** Each handler resolves with the user-facing result message, or throws a Korean error message. */
   onSave: (criteria: SearchCriteria, ai: AiInput) => Promise<string>
-  onCheckKey: (provider: AiProvider, apiKey: string, model: string) => Promise<string>
+  onCheckKey: (provider: AiProvider, apiKey: string, model: string, localEndpoint?: string) => Promise<string>
   onDeleteKey: (provider: AiProvider) => Promise<string>
   onClearAiUsage: () => Promise<string>
+  onProbeLocal: (localEndpoint: string, model: string) => Promise<LocalSetupState>
+  onPullLocalModel: (
+    localEndpoint: string,
+    model: string,
+    onProgress: (text: string) => void,
+  ) => Promise<{ ok: true } | { ok: false; message: string }>
 }
 
 const toList = (text: string) => text.split(',').map((item) => item.trim()).filter(Boolean)
 const fromList = (items: string[]) => items.join(', ')
 const fmt = (n: number) => n.toLocaleString('ko-KR')
 
-export function SettingsView({ criteria, ai, aiUsage, onSave, onCheckKey, onDeleteKey, onClearAiUsage }: Props) {
+export function SettingsView({
+  criteria,
+  ai,
+  aiUsage,
+  onSave,
+  onCheckKey,
+  onDeleteKey,
+  onClearAiUsage,
+  onProbeLocal,
+  onPullLocalModel,
+}: Props) {
   const [keywords, setKeywords] = useState(fromList(criteria.keywords))
   const [locations, setLocations] = useState(fromList(criteria.locations))
   const [career, setCareer] = useState<CareerFilter>(criteria.career)
   const [employmentTypes, setEmploymentTypes] = useState<EmploymentType[]>(criteria.employmentTypes)
   const [description, setDescription] = useState(criteria.description)
   const [provider, setProvider] = useState<AiProvider>(ai.provider)
-  const [draftKeys, setDraftKeys] = useState<Record<AiProvider, string>>({ gemini: '', exaone: '' })
+  const [draftKeys, setDraftKeys] = useState<Record<AiProvider, string>>({ local: '', gemini: '', exaone: '' })
   const [draftModels, setDraftModels] = useState<Record<AiProvider, string>>(() => ({
+    local: ai.modelsByProvider.local || DEFAULT_MODELS.local,
     gemini: ai.modelsByProvider.gemini || DEFAULT_MODELS.gemini,
     exaone: ai.modelsByProvider.exaone || DEFAULT_MODELS.exaone,
   }))
+  const [localEndpoint, setLocalEndpoint] = useState(ai.localEndpoint || LOCAL_DEFAULT_ENDPOINT)
   const [minScore, setMinScore] = useState(String(ai.minScore))
   const [pending, setPending] = useState(false)
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null)
@@ -48,12 +68,15 @@ export function SettingsView({ criteria, ai, aiUsage, onSave, onCheckKey, onDele
   useEffect(() => {
     setProvider(ai.provider)
     setDraftModels({
+      local: ai.modelsByProvider.local || DEFAULT_MODELS.local,
       gemini: ai.modelsByProvider.gemini || DEFAULT_MODELS.gemini,
       exaone: ai.modelsByProvider.exaone || DEFAULT_MODELS.exaone,
     })
+    setLocalEndpoint(ai.localEndpoint || LOCAL_DEFAULT_ENDPOINT)
     setMinScore(String(ai.minScore))
   }, [ai])
 
+  const isLocal = provider === 'local'
   const currentKey = draftKeys[provider]
   const currentModel = draftModels[provider]
   const providerHasKey = ai.hasKeyByProvider[provider]
@@ -79,7 +102,7 @@ export function SettingsView({ criteria, ai, aiUsage, onSave, onCheckKey, onDele
     run(async () => {
       const text = await onSave(
         { keywords: toList(keywords), locations: toList(locations), career, employmentTypes, description },
-        { provider, apiKey: currentKey, model: currentModel, minScore: Number(minScore) },
+        { provider, apiKey: isLocal ? '' : currentKey, model: currentModel, localEndpoint, minScore: Number(minScore) },
       )
       setDraftKeys((prev) => ({ ...prev, [provider]: '' }))
       return text
@@ -178,33 +201,46 @@ export function SettingsView({ criteria, ai, aiUsage, onSave, onCheckKey, onDele
           )}
           <small>
             {' '}
-            (저장된 키 · Gemini: {ai.hasKeyByProvider.gemini ? '있음' : '없음'} / EXAONE: {ai.hasKeyByProvider.exaone ? '있음' : '없음'})
+            (로컬 AI: 키 불필요 / 저장된 키 · Gemini: {ai.hasKeyByProvider.gemini ? '있음' : '없음'} / EXAONE: {ai.hasKeyByProvider.exaone ? '있음' : '없음'})
           </small>
         </p>
         <label>
           AI 제공자 (기본 사용)
           <select value={provider} onChange={(e) => setProvider(e.target.value as AiProvider)}>
+            <option value="local">{AI_PROVIDER_LABELS.local}</option>
             <option value="gemini">{AI_PROVIDER_LABELS.gemini}</option>
             <option value="exaone">{AI_PROVIDER_LABELS.exaone}</option>
           </select>
-          <small>선택 후 저장하면 이 제공자가 기본으로 사용되며, 두 제공자의 키는 각각 따로 저장됩니다.</small>
+          <small>로컬 AI는 API 키 없이 내 PC에서 바로 채점하며, Gemini·EXAONE 키도 각각 따로 보관됩니다.</small>
         </label>
-        <label>
-          {provider === 'exaone' ? 'EXAONE API 키' : 'Gemini API 키'}
-          <input
-            type="password"
-            autoComplete="off"
-            value={currentKey}
-            onChange={(e) => setDraftKeys((prev) => ({ ...prev, [provider]: e.target.value }))}
-            placeholder={
-              providerHasKey
-                ? '키 저장됨 (바꾸려면 새 키를 입력)'
-                : provider === 'exaone'
-                  ? 'EXAONE API Platform (docs.exaone.ai)에서 받은 키'
-                  : 'Google AI Studio에서 받은 키'
-            }
-          />
-        </label>
+        {isLocal ? (
+          <label>
+            로컬 AI 서버 주소 (OpenAI 호환)
+            <input
+              value={localEndpoint}
+              onChange={(e) => setLocalEndpoint(e.target.value)}
+              placeholder={LOCAL_DEFAULT_ENDPOINT}
+            />
+            <small>Ollama(기본 11434), LM Studio(1234), llama.cpp 서버 주소를 입력합니다. API 키는 필요 없습니다.</small>
+          </label>
+        ) : (
+          <label>
+            {provider === 'exaone' ? 'EXAONE API 키' : 'Gemini API 키'}
+            <input
+              type="password"
+              autoComplete="off"
+              value={currentKey}
+              onChange={(e) => setDraftKeys((prev) => ({ ...prev, [provider]: e.target.value }))}
+              placeholder={
+                providerHasKey
+                  ? '키 저장됨 (바꾸려면 새 키를 입력)'
+                  : provider === 'exaone'
+                    ? 'EXAONE API Platform (docs.exaone.ai)에서 받은 키'
+                    : 'Google AI Studio에서 받은 키'
+              }
+            />
+          </label>
+        )}
         <div className="row">
           <label>
             모델
@@ -213,6 +249,7 @@ export function SettingsView({ criteria, ai, aiUsage, onSave, onCheckKey, onDele
               onChange={(e) => setDraftModels((prev) => ({ ...prev, [provider]: e.target.value }))}
               placeholder={DEFAULT_MODELS[provider]}
             />
+            {isLocal && <small>Windows 8GB RAM 권장: exaone3.5:2.4b (LG EXAONE 3.5 2.4B · 한국어 특화, 약 1.6GB)</small>}
           </label>
           <label>
             기준 점수 (0~100)
@@ -223,15 +260,27 @@ export function SettingsView({ criteria, ai, aiUsage, onSave, onCheckKey, onDele
         <div className="form-actions">
           <button
             type="button"
-            disabled={pending || (!providerHasKey && currentKey.trim() === '')}
-            onClick={() => void run(() => onCheckKey(provider, currentKey, currentModel))}
+            disabled={pending || (!isLocal && !providerHasKey && currentKey.trim() === '')}
+            onClick={() => void run(() => onCheckKey(provider, isLocal ? '' : currentKey, currentModel, isLocal ? localEndpoint : undefined))}
           >
-            키 확인
+            {isLocal ? '연결 확인' : '키 확인'}
           </button>
-          <button type="button" disabled={pending || !providerHasKey} onClick={() => void deleteKey()}>
-            키 삭제
-          </button>
+          {!isLocal && (
+            <button type="button" disabled={pending || !providerHasKey} onClick={() => void deleteKey()}>
+              키 삭제
+            </button>
+          )}
         </div>
+        {isLocal && (
+          <LocalAiSetup
+            endpoint={localEndpoint}
+            model={currentModel}
+            disabled={pending}
+            onSelectModel={(selected) => setDraftModels((prev) => ({ ...prev, local: selected }))}
+            onProbe={onProbeLocal}
+            onPullModel={onPullLocalModel}
+          />
+        )}
         {aiUsage && (
           <div className="ai-usage">
             <div className="ai-usage-head">
@@ -267,11 +316,19 @@ export function SettingsView({ criteria, ai, aiUsage, onSave, onCheckKey, onDele
             )}
           </div>
         )}
-        <ul className="ai-notes">
-          <li>키는 이 브라우저 프로필에 암호화 없이 저장되며, {hostName} 외에는 어디로도 보내지 않습니다.</li>
-          <li>채점할 때 공고의 제목, 회사, 직무 태그, 경력, 고용형태, 지역과 위의 "내가 원하는 일" 글이 {hostName}(으)로 전송됩니다.</li>
-          <li>사용량 제한이나 요금은 내 키를 기준으로 {hostName}이(가) 정합니다.</li>
-        </ul>
+        {isLocal ? (
+          <ul className="ai-notes">
+            <li>모든 채점은 내 PC의 로컬 서버에서만 처리되며, API 키나 외부 서버 전송이 필요 없습니다.</li>
+            <li>Windows 8GB RAM 권장 설정: Ollama 설치 후 터미널에서 <code>ollama pull exaone3.5:2.4b</code> 를 실행하세요 (LG EXAONE 3.5 2.4B Q4_K_M, 한국어 특화).</li>
+            <li>Ollama 사용 시 크롬 확장 프로그램 접속 허용을 위해 Windows 환경 변수에 <code>OLLAMA_ORIGINS=*</code> 를 추가한 뒤 Ollama를 다시 실행해 주세요.</li>
+          </ul>
+        ) : (
+          <ul className="ai-notes">
+            <li>키는 이 브라우저 프로필에 암호화 없이 저장되며, {hostName} 외에는 어디로도 보내지 않습니다.</li>
+            <li>채점할 때 공고의 제목, 회사, 직무 태그, 경력, 고용형태, 지역과 위의 "내가 원하는 일" 글이 {hostName}(으)로 전송됩니다.</li>
+            <li>사용량 제한이나 요금은 내 키를 기준으로 {hostName}이(가) 정합니다.</li>
+          </ul>
+        )}
       </fieldset>
 
       <div className="form-actions">

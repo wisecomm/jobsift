@@ -185,7 +185,16 @@ export function validateScoresText(text: string, items: readonly ScoreItem[], us
     const preview = text.trim().replace(/\s+/g, ' ').slice(0, 100)
     return badResponseResult(`응답이 올바른 JSON이 아닙니다 (${preview})`)
   }
-  const parsed = scoresSchema.safeParse(json)
+  const normalizedInput =
+    !Array.isArray(json) &&
+    items.length === 1 &&
+    typeof json === 'object' &&
+    json !== null &&
+    'score' in json &&
+    'reason' in json
+      ? [{ index: items[0]!.index, ...(json as Record<string, unknown>) }]
+      : json
+  const parsed = scoresSchema.safeParse(normalizedInput)
   if (!parsed.success) return badResponseResult('응답의 점수 형식이 맞지 않습니다 (점수는 0~100 정수여야 합니다)')
 
   const scores: PostingScore[] = [...parsed.data].sort((a, b) => a.index - b.index)
@@ -199,6 +208,28 @@ export function validateScoresText(text: string, items: readonly ScoreItem[], us
 }
 
 export function formatAiError(error: AiError, provider: AiProvider = 'gemini'): string {
+  if (provider === 'local') {
+    switch (error.kind) {
+      case 'invalidKey':
+        return '로컬 AI 서버가 확장 프로그램 요청을 거부했습니다 (403). Ollama를 사용 중이라면 환경 변수 OLLAMA_ORIGINS=* 를 설정한 뒤 Ollama를 다시 실행해 주세요.'
+      case 'rateLimited':
+        return '로컬 AI 서버가 요청을 처리하지 못했습니다 (429). 잠시 뒤에 다시 시도해 주세요.'
+      case 'unknownModel':
+        return `로컬 모델 "${error.model}"을 찾을 수 없습니다. 터미널에서 "ollama pull ${error.model}"로 모델을 먼저 받아 주세요.`
+      case 'badRequest':
+        return `로컬 AI 요청이 거부되었습니다 (${error.status}). 서버 주소와 모델 이름을 확인해 주세요.${error.detail ? ` 서버 설명: ${error.detail}` : ''}`
+      case 'badResponse':
+        return `로컬 AI 응답을 읽지 못했습니다. ${error.detail}.`
+      case 'network':
+        return error.detail
+          ? `로컬 AI 서버 응답이 지연되어 멈췄습니다 (${error.detail}). 모델이 너무 크거나 PC 부하가 높을 수 있습니다.`
+          : '로컬 AI 서버에 연결하지 못했습니다. Ollama(또는 LM Studio / llama.cpp)가 실행 중인지와 서버 주소를 확인해 주세요.'
+      case 'server':
+        return `로컬 AI 서버 오류가 발생했습니다 (${error.status}). 모델 메모리 부족 여부나 서버 로그를 확인해 주세요.`
+      case 'incomplete':
+        return `로컬 AI 응답이 중간에 끊겼습니다 (상태: ${error.status}). 잠시 뒤에 다시 시도해 주세요.`
+    }
+  }
   const host = provider === 'exaone' ? 'EXAONE' : 'Google'
   const consoleName = provider === 'exaone' ? 'EXAONE API Platform' : 'Google AI Studio'
   switch (error.kind) {

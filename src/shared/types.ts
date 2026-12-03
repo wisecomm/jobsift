@@ -31,17 +31,16 @@ export interface JobPosting {
   url: string
 }
 
-export type PostingStatus = 'new' | 'saved' | 'applied' | 'dismissed' | 'expired'
+export type PostingStatus = 'new' | 'saved' | 'applied' | 'dismissed'
 
-/** What a person can set by hand. `expired` is only ever set by the collector. */
-export type UserStatus = Exclude<PostingStatus, 'expired'>
+export type UserStatus = PostingStatus
 
 export interface PostingPatch {
   status?: UserStatus
   memo?: string
 }
 
-export type UpdateResult = { kind: 'updated'; posting: StoredPosting } | { kind: 'not-found' } | { kind: 'expired' }
+export type UpdateResult = { kind: 'updated'; posting: StoredPosting } | { kind: 'not-found' }
 
 export type RejectReason =
   | { gate: 'expired' }
@@ -135,12 +134,14 @@ export type PostingKey = Pick<JobPosting, 'site' | 'externalId'>
 
 export type StopReason = 'cutoff' | 'known' | 'exhausted' | 'page-cap' | 'error'
 
-export type AiProvider = 'gemini' | 'exaone'
+export type AiProvider = 'local' | 'gemini' | 'exaone'
 
 export interface AiSettings {
   provider?: AiProvider
   apiKey: string
   model: string
+  /** OpenAI-compatible local LLM endpoint (Ollama / LM Studio / llama.cpp). */
+  localEndpoint?: string
   /** Saved keys per provider so switching providers preserves each key. */
   keys?: Partial<Record<AiProvider, string>>
   /** Saved model overrides per provider. */
@@ -154,10 +155,17 @@ export interface AiSettingsView {
   provider: AiProvider
   hasKey: boolean
   model: string
+  localEndpoint: string
   hasKeyByProvider: Record<AiProvider, boolean>
   modelsByProvider: Record<AiProvider, string>
   minScore: number
 }
+
+export type LocalSetupState =
+  | { kind: 'invalidUrl'; endpoint: string }
+  | { kind: 'offline'; endpoint: string; detail: string }
+  | { kind: 'corsBlocked'; endpoint: string }
+  | { kind: 'ready'; endpoint: string; isOllama: boolean; models: string[]; modelInstalled: boolean }
 
 export interface ScoringSummary {
   scored: number

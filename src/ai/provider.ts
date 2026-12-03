@@ -1,7 +1,9 @@
 import type { AiSettings } from '../shared/types'
 import { scoreExaoneBatch } from './exaone'
 import { scoreBatch as scoreGeminiBatch } from './gemini'
+import { scoreLocalBatch } from './local'
 import type { FetchLike } from './parseScores'
+import { resolvedProvider } from './settings'
 import type { ScoreItem, ScoreResult } from './types'
 
 export function scoreWithProvider(
@@ -10,9 +12,10 @@ export function scoreWithProvider(
   items: readonly ScoreItem[],
   deps: { fetch: FetchLike; signal?: AbortSignal },
 ): Promise<ScoreResult> {
-  return settings.provider === 'exaone'
-    ? scoreExaoneBatch(settings, instruction, items, deps)
-    : scoreGeminiBatch(settings, instruction, items, deps)
+  const provider = resolvedProvider(settings)
+  if (provider === 'local') return scoreLocalBatch(settings, instruction, items, deps)
+  if (provider === 'exaone') return scoreExaoneBatch(settings, instruction, items, deps)
+  return scoreGeminiBatch(settings, instruction, items, deps)
 }
 
 export function checkProviderKey(settings: AiSettings, deps: { fetch: FetchLike }): Promise<ScoreResult> {

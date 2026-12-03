@@ -23,20 +23,20 @@ const ids = (rows: StoredPosting[]) => rows.map((p) => p.externalId)
 const withCareer = (id: string, career: Career) => stored(id, { career })
 
 describe('selectPostings status tabs and counts', () => {
-  const all: PostingStatus[] = ['new', 'new', 'saved', 'applied', 'dismissed', 'expired']
+  const all: PostingStatus[] = ['new', 'new', 'saved', 'applied', 'dismissed']
   const data = all.map((status, i) => stored(String(i), { status }))
 
   it('lists only the chosen tab including active', () => {
     expect(ids(selectPostings(data, view({ status: 'new' })).rows).sort()).toEqual(['0', '1'])
     expect(ids(selectPostings(data, view({ status: 'active' })).rows).sort()).toEqual(['0', '1', '2', '3'])
     expect(ids(selectPostings(data, view({ status: 'saved' })).rows)).toEqual(['2'])
-    expect(ids(selectPostings(data, view({ status: 'expired' })).rows)).toEqual(['5'])
-    expect(selectPostings(data, view({ status: 'all' })).rows).toHaveLength(6)
+    expect(ids(selectPostings(data, view({ status: 'dismissed' })).rows)).toEqual(['4'])
+    expect(selectPostings(data, view({ status: 'all' })).rows).toHaveLength(5)
     expect(selectPostings(data, view({ status: 'active' })).activeCount).toBe(4)
   })
 
   it('counts every tab whatever tab is open', () => {
-    expect(selectPostings(data, view({ status: 'saved' })).counts).toEqual({ new: 2, saved: 1, applied: 1, dismissed: 1, expired: 1, all: 6 })
+    expect(selectPostings(data, view({ status: 'saved' })).counts).toEqual({ new: 2, saved: 1, applied: 1, dismissed: 1, all: 5 })
   })
 
   it('counts follow the other filters', () => {
