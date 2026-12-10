@@ -128,7 +128,83 @@ function parseTotalPages(doc: HTMLElement, extract: HtmlSelectorsExtract, pageSi
   return digits ? Math.ceil(Number(digits[1]) / pageSize) : null
 }
 
+const LINKEDIN_REGION_ALIASES: readonly (readonly [pattern: RegExp, canonical: string])[] = [
+  [/^(?:서울특별시|서울시|서울|seoul\b)/i, '서울'],
+  [/^(?:부산광역시|부산시|부산|busan\b)/i, '부산'],
+  [/^(?:대구광역시|대구시|대구|daegu\b)/i, '대구'],
+  [/^(?:인천광역시|인천시|인천|incheon\b)/i, '인천'],
+  [/^(?:광주광역시|광주시|광주|gwangju\b)/i, '광주'],
+  [/^(?:대전광역시|대전시|대전|daejeon\b)/i, '대전'],
+  [/^(?:울산광역시|울산시|울산|ulsan\b)/i, '울산'],
+  [/^(?:세종특별자치시|세종시|세종|sejong\b)/i, '세종'],
+  [/^(?:경기도|경기|gyeonggi(?:-do)?\b)/i, '경기'],
+  [/^(?:강원특별자치도|강원도|강원|gangwon(?:-do)?\b)/i, '강원'],
+  [/^(?:충청북도|충북|(?:north chungcheong|chungcheongbuk(?:-do)?|chungbuk)\b)/i, '충북'],
+  [/^(?:충청남도|충남|(?:south chungcheong|chungcheongnam(?:-do)?|chungnam)\b)/i, '충남'],
+  [/^(?:전북특별자치도|전라북도|전북|(?:north jeolla|jeollabuk(?:-do)?|jeonbuk)\b)/i, '전북'],
+  [/^(?:전라남도|전남|(?:south jeolla|jeollanam(?:-do)?|jeonnam)\b)/i, '전남'],
+  [/^(?:경상북도|경북|(?:north gyeongsang|gyeongsangbuk(?:-do)?|gyeongbuk)\b)/i, '경북'],
+  [/^(?:경상남도|경남|(?:south gyeongsang|gyeongsangnam(?:-do)?|gyeongnam)\b)/i, '경남'],
+  [/^(?:제주특별자치도|제주도|제주|jeju(?:-do)?\b)/i, '제주'],
+]
+
+const SEOUL_DISTRICTS = /^(?:강남구|서초구|송파구|강동구|영등포구|마포구|중구|종로구|용산구|성동구|광진구|동대문구|성북구|강북구|도봉구|노원구|은평구|서대문구|양천구|강서구|구로구|금천구|동작구|관악구|중랑구|(?:gangnam|seocho|songpa|yeongdeungpo|mapo|yongsan|seongdong|guro|geumcheon)\b)/i
+const GYEONGGI_CITIES = /^(?:성남|분당|판교|수원|용인|고양|안양|화성|평택|부천|안산|남양주|시흥|파주|김포|광명|하남|의정부|군포|오산|이천|과천|(?:seongnam|bundang|pangyo|suwon|yongin|goyang|anyang|hwaseong|pyeongtaek|bucheon)\b)/i
+
+const COUNTRY_ONLY = /^(?:대한민국|한국|south korea|republic of korea|korea)$/i
+
+function stripLocationNoise(part: string): string {
+  return collapseSpaces(part)
+    .replace(/\s*(?:metropolitan\s+area|area|지역|일대)$/i, '')
+    .trim()
+}
+
+function matchLinkedinRegion(part: string): string | null {
+  for (const [pattern, canonical] of LINKEDIN_REGION_ALIASES) {
+    if (pattern.test(part)) return canonical
+  }
+  return null
+}
+
+/** Normalizes LinkedIn's Korean/English location text (e.g. `서울, 대한민국`, `강남구`, `Seoul, South Korea`) to canonical regions. */
+export function normalizeLinkedinLocation(raw: string): string[] {
+  const parts = raw
+    .split(',')
+    .map(stripLocationNoise)
+    .filter((p) => p !== '' && !COUNTRY_ONLY.test(p))
+  if (parts.length === 0) return []
+
+  let region: string | null = null
+  let sub: string | null = null
+  for (const part of parts) {
+    const matched = matchLinkedinRegion(part)
+    if (matched) {
+      region ??= matched
+    } else if (!sub) {
+      sub = part
+    }
+  }
+  if (!region && sub) {
+    if (SEOUL_DISTRICTS.test(sub)) region = '서울'
+    else if (GYEONGGI_CITIES.test(sub)) region = '경기'
+  }
+  if (region && sub) return [`${region}>${sub}`]
+  if (region) return [region]
+  return sub ? [sub] : []
+}
+
+function isEmptyHtmlFragment(html: string): boolean {
+  const stripped = html
+    .replace(/<!doctype[^>]*>/gi, '')
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .trim()
+  return stripped === ''
+}
+
 export function extractHtmlPage(adapter: SiteAdapter, extract: HtmlSelectorsExtract, html: string): ExtractedPage {
+  if (extract.allowEmptyHtml && isEmptyHtmlFragment(html)) {
+    return { postings: [], totalPages: null, modifiedIds: new Set() }
+  }
   const doc = parse(html)
   if (!doc.querySelector(extract.readySelector)) {
     throw new Error(`${adapter.id}: 응답에서 목록 영역(${extract.readySelector})을 찾지 못했습니다 (사이트 구조 변경 가능성)`)
@@ -160,7 +236,9 @@ export function extractHtmlPage(adapter: SiteAdapter, extract: HtmlSelectorsExtr
     const locations = extract.locationPartsSelector
       ? (() => {
           const parts = item.querySelectorAll(extract.locationPartsSelector).map((el) => collapseSpaces(el.text)).filter(Boolean)
-          return parts.length > 0 ? [parts.join('>')] : []
+          if (parts.length === 0) return []
+          if (extract.normalizeLocation === 'linkedin') return normalizeLinkedinLocation(parts.join(', '))
+          return [parts.join('>')]
         })()
       : extract.inferLocationFromCompany
         ? inferRegionFromCompany(company)

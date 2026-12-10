@@ -1,5 +1,6 @@
 import gojobsJson from '../../adapters/gojobs.json'
 import jobkoreaJson from '../../adapters/jobkorea.json'
+import linkedinJson from '../../adapters/linkedin.json'
 import saraminJson from '../../adapters/saramin.json'
 import { parseAdapter, type SiteAdapter } from './schema'
 
@@ -14,7 +15,7 @@ export function buildRegistry(bundled: readonly unknown[]): ReadonlyMap<string, 
   return registry
 }
 
-const registry = buildRegistry([jobkoreaJson, saraminJson, gojobsJson])
+const registry = buildRegistry([jobkoreaJson, saraminJson, gojobsJson, linkedinJson])
 
 export const adapters: readonly SiteAdapter[] = [...registry.values()]
 export const adapterIds: readonly string[] = adapters.map((adapter) => adapter.id)

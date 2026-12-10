@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { NAV_PAGE_WINDOW, pageWindow } from '../src/page/Pager'
+import { NAV_PAGE_WINDOW, clampPage, pageWindow } from '../src/page/Pager'
 import { INITIAL_VIEW, PAGE_SIZE, selectPostings, type ListView } from '../src/page/selectPostings'
 import type { Career, PostingStatus, StoredPosting } from '../src/shared/types'
 import { posting } from './helpers'
@@ -138,5 +138,16 @@ describe('selectPostings paging and 5-page navigation', () => {
     expect(pageWindow(1, 12)).toEqual([1, 2, 3, 4, 5])
     expect(pageWindow(4, 12)).toEqual([2, 3, 4, 5, 6])
     expect(pageWindow(12, 12)).toEqual([8, 9, 10, 11, 12])
+  })
+
+  it('clamps direct page jump input into [1, totalPages]', () => {
+    expect(clampPage('14', 32)).toBe(14)
+    expect(clampPage(' 1 ', 32)).toBe(1)
+    expect(clampPage('0', 32)).toBe(1)
+    expect(clampPage('-5', 32)).toBe(1)
+    expect(clampPage('999', 32)).toBe(32)
+    expect(clampPage('12.9', 32)).toBe(12)
+    expect(clampPage('', 32)).toBe(1)
+    expect(clampPage('abc', 32)).toBe(1)
   })
 })

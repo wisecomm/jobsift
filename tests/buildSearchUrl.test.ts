@@ -37,4 +37,21 @@ describe('buildSearchUrl', () => {
     expect(url.searchParams.get('searchKeyword')).toBe('전산')
     expect(url.searchParams.get('pageIndex')).toBe('3')
   })
+
+  it('builds linkedin search URLs with zero-based offset pagination and career filter', () => {
+    const linkedin = getAdapter('linkedin')!
+    const page0 = new URL(buildSearchUrl(linkedin, criteria({ career: 'any' }), '개발', 0))
+    expect(page0.searchParams.get('keywords')).toBe('개발')
+    expect(page0.searchParams.get('f_TPR')).toBe('r604800')
+    expect(page0.searchParams.get('start')).toBe('0')
+    expect(page0.searchParams.has('f_E')).toBe(false)
+
+    const page2Exp = new URL(buildSearchUrl(linkedin, criteria({ career: 'experienced' }), '개발', 2))
+    expect(page2Exp.searchParams.get('start')).toBe('20')
+    expect(page2Exp.searchParams.get('f_E')).toBe('3,4,5,6')
+
+    const page1New = new URL(buildSearchUrl(linkedin, criteria({ career: 'new' }), '개발', 1))
+    expect(page1New.searchParams.get('start')).toBe('10')
+    expect(page1New.searchParams.get('f_E')).toBe('1,2')
+  })
 })

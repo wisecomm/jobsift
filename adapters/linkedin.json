@@ -1,0 +1,52 @@
+{
+  "id": "linkedin",
+  "name": "링크드인",
+  "homeUrl": "https://www.linkedin.com/jobs/",
+  "requiresLogin": false,
+  "postedAtPrecision": "date",
+  "version": 1,
+  "search": {
+    "urlTemplate": "https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search?keywords={keyword}&location=South%20Korea&sortBy=DD&f_TPR=r604800&start={offset}",
+    "firstPage": 0,
+    "pageSize": 10,
+    "maxPages": 10,
+    "requestDelayMs": 2500,
+    "params": [
+      {
+        "criterion": "career",
+        "query": "f_E",
+        "values": {
+          "any": null,
+          "new": "1,2",
+          "experienced": "3,4,5,6"
+        }
+      }
+    ]
+  },
+  "extract": {
+    "kind": "html-selectors",
+    "readySelector": ".job-search-card",
+    "allowEmptyHtml": true,
+    "itemSelector": ".job-search-card",
+    "fields": {
+      "externalId": {
+        "attr": "data-entity-urn",
+        "pattern": "urn:li:jobPosting:(\\d+)"
+      },
+      "title": {
+        "selector": ".base-search-card__title"
+      },
+      "company": {
+        "selector": ".base-search-card__subtitle"
+      },
+      "postedAt": {
+        "selector": "time[datetime]",
+        "attr": "datetime"
+      }
+    },
+    "locationPartsSelector": ".job-search-card__location",
+    "normalizeLocation": "linkedin",
+    "inferEmploymentFromTitle": true
+  },
+  "postingUrlTemplate": "https://www.linkedin.com/jobs/view/{id}"
+}

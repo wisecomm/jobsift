@@ -62,11 +62,25 @@ function abortableSleep(ms: number, signal?: AbortSignal): Promise<void> {
   })
 }
 
+const FETCH_429_RETRY_MS = 3_000
+
 // A site that holds the connection open must fail this keyword, not freeze every site behind it.
 async function fetchHtml(url: string, signal?: AbortSignal): Promise<string> {
-  const combined = signal ? AbortSignal.any([AbortSignal.timeout(PAGE_TIMEOUT_MS), signal]) : AbortSignal.timeout(PAGE_TIMEOUT_MS)
+  const requestOnce = () => {
+    const combined = signal ? AbortSignal.any([AbortSignal.timeout(PAGE_TIMEOUT_MS), signal]) : AbortSignal.timeout(PAGE_TIMEOUT_MS)
+    return fetch(url, {
+      credentials: 'omit',
+      headers: { 'Accept-Language': 'ko-KR,ko;q=0.9,en;q=0.8' },
+      signal: combined,
+    })
+  }
   try {
-    const response = await fetch(url, { credentials: 'omit', signal: combined })
+    let response = await requestOnce()
+    if (response.status === 429 && !signal?.aborted) {
+      await abortableSleep(FETCH_429_RETRY_MS, signal)
+      if (!signal?.aborted) response = await requestOnce()
+    }
+    if (response.status === 429) throw new Error(`요청이 많아 일시 제한되었습니다 (429): ${new URL(url).host}`)
     if (!response.ok) throw new Error(`요청 실패 (${response.status}): ${url}`)
     return await response.text()
   } catch (error) {

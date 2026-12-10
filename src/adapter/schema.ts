@@ -65,6 +65,7 @@ const htmlField = z.object({
 const htmlSelectors = z.object({
   kind: z.literal('html-selectors'),
   readySelector: z.string().min(1),
+  allowEmptyHtml: z.boolean().default(false),
   itemSelector: z.string().min(1),
   emptyItemSelector: z.string().min(1).optional(),
   totalCountSelector: z.string().min(1).optional(),
@@ -77,6 +78,7 @@ const htmlSelectors = z.object({
   }),
   modifiedMarker: z.string().min(1).optional(),
   locationPartsSelector: z.string().min(1).optional(),
+  normalizeLocation: z.enum(['default', 'linkedin']).default('default'),
   inferLocationFromCompany: z.boolean().default(false),
   careerSelector: z.string().min(1).optional(),
   employmentSelector: z.string().min(1).optional(),
@@ -97,7 +99,10 @@ export const siteAdapterSchema = z.object({
     urlTemplate: z
       .string()
       .url()
-      .refine((t) => t.includes('{keyword}') && t.includes('{page}'), '{keyword}와 {page} 자리표시자가 필요합니다'),
+      .refine(
+        (t) => t.includes('{keyword}') && (t.includes('{page}') || t.includes('{offset}')),
+        '{keyword}와 {page}(또는 {offset}) 자리표시자가 필요합니다',
+      ),
     firstPage: z.number().int().min(0),
     pageSize: z.number().int().positive(),
     maxPages: z.number().int().positive(),

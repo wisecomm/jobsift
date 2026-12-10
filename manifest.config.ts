@@ -10,6 +10,8 @@ export default defineManifest({
     'https://www.jobkorea.co.kr/*',
     'https://www.saramin.co.kr/*',
     'https://www.gojobs.go.kr/*',
+    'https://www.linkedin.com/*',
+    'https://kr.linkedin.com/*',
     'https://generativelanguage.googleapis.com/*',
     'https://api.exaone.ai/*',
     'http://localhost/*',
