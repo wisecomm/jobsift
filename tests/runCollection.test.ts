@@ -291,4 +291,35 @@ describe('runCollection with AI on', () => {
     expect(summary.discardedByGate.expired).toBe(2)
     expect((await store.getCollectState('jobkorea', '전산'))?.resume).toBeUndefined()
   })
+
+  it('rescans past the postings an aborted run saved, so the pages it never reached are not lost', async () => {
+    const store = await freshStore()
+    const earlier = new Date(NOW.getTime() - 72 * 3600_000)
+    await runCollection(adapter, criteria(), store, site({ [pageUrl('전산', 1)]: fakePage([], 1) }).deps(earlier))
+
+    const p1 = fakePage([{ id: 'a', createdAt: hoursAgo(1) }, { id: 'b', createdAt: hoursAgo(2) }], 2)
+    const p2 = fakePage([{ id: 'c', createdAt: hoursAgo(10) }, { id: 'd', createdAt: hoursAgo(11) }], 2)
+    const ac = new AbortController()
+    const aborted = site({ [pageUrl('전산', 1)]: p1, [pageUrl('전산', 2)]: p2 })
+    await runCollection(adapter, criteria(), store, {
+      ...aborted.deps(NOW),
+      signal: ac.signal,
+      fetchHtml: async (url) => {
+        if (url.includes('Page_No=2')) {
+          ac.abort()
+          throw new Error('수집이 중단되었습니다.')
+        }
+        return p1
+      },
+    })
+    expect((await store.listPostings()).map((p) => p.externalId).sort()).toEqual(['a', 'b'])
+
+    const later = new Date(NOW.getTime() + 60_000)
+    const summary = await runCollection(adapter, criteria(), store, aborted.deps(later))
+    expect(summary.stopReasons).toEqual({ 전산: 'exhausted' })
+    expect((await store.listPostings()).map((p) => p.externalId).sort()).toEqual(['a', 'b', 'c', 'd'])
+
+    // A completed run clears the mark, so the run after it stops at known postings again.
+    expect((await store.getCollectState('jobkorea', '전산'))?.interrupted).toBeUndefined()
+  })
 })

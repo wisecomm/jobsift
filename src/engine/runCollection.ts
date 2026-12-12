@@ -115,7 +115,8 @@ export async function runCollection(
             const resumeCutoff = statesByKeyword.get(keyword)?.resume?.cutoff
             return resumeCutoff ? new Date(resumeCutoff) : defaultCutoff
           },
-          scanPastKnown: (keyword) => (continueFromCap ? true : neverCollected.has(keyword)),
+          scanPastKnown: (keyword) =>
+            continueFromCap || neverCollected.has(keyword) || statesByKeyword.get(keyword)?.interrupted === true,
           startPageFor: continueFromCap ? (keyword) => statesByKeyword.get(keyword)?.resume?.nextPage : undefined,
           skipKnownInCap: continueFromCap ? () => true : undefined,
           sleep,
@@ -179,17 +180,23 @@ export async function runCollection(
 
   // 4. 정상 완료된 키워드의 수집 시각 및 이어하기 커서 갱신
   for (const keyword of targetKeywords) {
-    if (stopReasons[keyword] === 'error') continue
     const prev = statesByKeyword.get(keyword)
+    if (stopReasons[keyword] === 'error') {
+      // An abort keeps the pages it finished, which would look "known" to the next run and hide the pages it never reached.
+      if (signal?.aborted && prev && !prev.interrupted) await store.putCollectState({ ...prev, interrupted: true })
+      continue
+    }
     const lastCollectedAt = continueFromCap ? (prev?.lastCollectedAt ?? nowIso) : nowIso
+    // Continuing past a cap scans only the deep pages, so it leaves an abort's gap near the top for the next normal run.
+    const keepMark = continueFromCap && prev?.interrupted ? { interrupted: true as const } : {}
     if (stopReasons[keyword] === 'page-cap') {
       const resumeCutoff = continueFromCap
         ? (prev?.resume?.cutoff ?? defaultCutoff.toISOString())
         : (prev?.lastCollectedAt ?? defaultCutoff.toISOString())
       const nextPage = nextPages[keyword] ?? adapter.search.firstPage
-      await store.putCollectState({ site, keyword, lastCollectedAt, resume: { nextPage, cutoff: resumeCutoff } })
+      await store.putCollectState({ site, keyword, lastCollectedAt, resume: { nextPage, cutoff: resumeCutoff }, ...keepMark })
     } else {
-      await store.putCollectState({ site, keyword, lastCollectedAt })
+      await store.putCollectState({ site, keyword, lastCollectedAt, ...keepMark })
     }
   }
 

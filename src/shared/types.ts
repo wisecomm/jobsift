@@ -128,6 +128,8 @@ export interface CollectState {
   keyword: string
   lastCollectedAt: string
   resume?: CollectResume
+  /** The last run was aborted after saving its first pages, so the next run must scan past known postings down to `lastCollectedAt`. */
+  interrupted?: true
 }
 
 export type PostingKey = Pick<JobPosting, 'site' | 'externalId'>
