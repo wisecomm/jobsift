@@ -243,8 +243,8 @@ async function handle(request: Request, onProgress?: (text: string) => void, onC
     case 'saveSettings': {
       const prev = { criteria: await readCriteria(), ai: await loadAiSettings(chrome.storage.local) }
       const next = {
-        criteria: normalizeCriteria(request.criteria),
-        ai: mergeAiInput(prev.ai, request.ai),
+        criteria: request.criteria ? normalizeCriteria(request.criteria) : prev.criteria,
+        ai: request.ai ? mergeAiInput(prev.ai, request.ai) : prev.ai,
       }
       await chrome.storage.local.set({ [CRITERIA_KEY]: next.criteria })
       await storeAiSettings(chrome.storage.local, next.ai)

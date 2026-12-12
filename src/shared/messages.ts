@@ -21,7 +21,8 @@ export type Request =
   | { type: 'getAiUsage' }
   | { type: 'clearAiUsage' }
   /** An empty `ai.apiKey` keeps the saved key. */
-  | { type: 'saveSettings'; criteria: SearchCriteria; ai: AiInput }
+  /** The criteria and AI tabs save on their own; an omitted part keeps its saved value. */
+  | { type: 'saveSettings'; criteria?: SearchCriteria; ai?: AiInput }
   | { type: 'deleteAiKey'; provider?: AiProvider }
   /** An empty `apiKey` checks the saved key. */
   | { type: 'checkAiKey'; provider?: AiProvider; apiKey: string; model: string; localEndpoint?: string }

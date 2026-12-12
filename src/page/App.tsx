@@ -6,13 +6,14 @@ import type { AiSettingsView, AiUsageRecord, CollectionReport, PostingKey, Posti
 import { send, updatePosting } from './api'
 import { DEFAULT_BATCH_HOURS, clampBatchHours, nextBatchRunAt, shouldTriggerBatch } from './batchSchedule'
 import { NO_AI_COLLECT_CONFIRM } from './format'
+import { AiView } from './AiView'
 import { Header } from './Header'
 import { PostingsView } from './PostingsView'
 import { SettingsView } from './SettingsView'
 import { SitesView } from './SitesView'
 import { SITES_TAB_LABEL } from './sites'
 
-type Tab = 'postings' | 'settings' | 'sites'
+type Tab = 'postings' | 'settings' | 'sites' | 'ai'
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
@@ -195,24 +196,30 @@ export function App() {
       setScoring(await send({ type: 'scorePending' }, setProgress, syncLive))
     })
 
-  async function reloadSettings() {
-    setCriteria(await send({ type: 'getCriteria' }))
-    setAi(await send({ type: 'getAiSettings' }))
-    await refresh()
-  }
-
   const removedNote = (removed: number) => (removed > 0 ? ` 조건에 맞지 않는 대기 공고 ${removed}건을 제외했습니다.` : '')
   const queuedNote = (queued: number) => (queued > 0 ? ` 채점 대기 ${queued}건은 "대기 공고 채점"을 누르면 채점합니다.` : '')
+  const savedText = ({ changed, removed, queued }: { changed: boolean; removed: number; queued: number }) =>
+    changed ? `설정을 저장했습니다. 다음 수집부터 새 조건이 적용됩니다.${removedNote(removed)}${queuedNote(queued)}` : '설정을 저장했습니다.'
 
-  async function saveSettings(next: SearchCriteria, nextAi: AiInput): Promise<string> {
-    const { changed, removed, queued } = await send({ type: 'saveSettings', criteria: next, ai: nextAi })
-    await reloadSettings()
-    return changed ? `설정을 저장했습니다. 다음 수집부터 새 조건이 적용됩니다.${removedNote(removed)}${queuedNote(queued)}` : '설정을 저장했습니다.'
+  // Each tab reloads only its own part, so saving one tab never resets unsaved edits in the other.
+  async function saveCriteria(next: SearchCriteria): Promise<string> {
+    const result = await send({ type: 'saveSettings', criteria: next })
+    setCriteria(await send({ type: 'getCriteria' }))
+    await refresh()
+    return savedText(result)
+  }
+
+  async function saveAi(nextAi: AiInput): Promise<string> {
+    const result = await send({ type: 'saveSettings', ai: nextAi })
+    setAi(await send({ type: 'getAiSettings' }))
+    await refresh()
+    return savedText(result)
   }
 
   async function deleteKey(provider: NonNullable<typeof ai>['provider']): Promise<string> {
     const { removed } = await send({ type: 'deleteAiKey', provider })
-    await reloadSettings()
+    setAi(await send({ type: 'getAiSettings' }))
+    await refresh()
     const label = provider === 'exaone' ? 'EXAONE' : 'Gemini'
     return `${label} 키를 삭제했습니다.${removedNote(removed)}`
   }
@@ -335,7 +342,7 @@ export function App() {
         onContinueCollect={(site, keyword) => void continueCollect(site, keyword)}
         onResetCollect={() => void resetCollect()}
         onScorePending={() => void scoreWaiting()}
-        onOpenSettings={() => setTab('settings')}
+        onOpenAiSettings={() => setTab('ai')}
         onCancel={cancelWork}
       />
       {error && (
@@ -355,23 +362,16 @@ export function App() {
             <button type="button" aria-current={tab === 'sites' ? 'page' : undefined} onClick={() => setTab('sites')}>
               {SITES_TAB_LABEL}
             </button>
+            <button type="button" aria-current={tab === 'ai' ? 'page' : undefined} onClick={() => setTab('ai')}>
+              AI 설정
+            </button>
           </nav>
           <main>
             <div hidden={tab !== 'postings'}>
               <PostingsView postings={postings} hasCriteria={hasCriteria} siteOrder={sites.settings.siteOrder} onUpdate={(k, p) => void patchPosting(k, p)} onOpenSettings={() => setTab('settings')} />
             </div>
             <div hidden={tab !== 'settings'}>
-              <SettingsView
-                criteria={criteria}
-                ai={ai}
-                aiUsage={aiUsage}
-                onSave={saveSettings}
-                onDeleteKey={deleteKey}
-                onCheckKey={checkKey}
-                onClearAiUsage={clearUsage}
-                onProbeLocal={probeLocal}
-                onPullLocalModel={pullLocalModel}
-              />
+              <SettingsView criteria={criteria} onSave={saveCriteria} />
             </div>
             <div hidden={tab !== 'sites'}>
               <SitesView
@@ -384,6 +384,18 @@ export function App() {
                 onUpdateKeywords={updateSiteKeywords}
                 onCollectSite={(id) => void collectSite(id)}
                 onContinueSite={(id, keyword) => void continueCollect(id, keyword)}
+              />
+            </div>
+            <div hidden={tab !== 'ai'}>
+              <AiView
+                ai={ai}
+                aiUsage={aiUsage}
+                onSave={saveAi}
+                onDeleteKey={deleteKey}
+                onCheckKey={checkKey}
+                onClearAiUsage={clearUsage}
+                onProbeLocal={probeLocal}
+                onPullLocalModel={pullLocalModel}
               />
             </div>
           </main>

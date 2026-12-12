@@ -21,7 +21,7 @@ interface Props {
   onContinueCollect?: (site: string, keyword?: string) => void
   onResetCollect: () => void
   onScorePending: () => void
-  onOpenSettings?: () => void
+  onOpenAiSettings?: () => void
   onCancel?: () => void
 }
 
@@ -43,7 +43,7 @@ export function Header({
   onContinueCollect,
   onResetCollect,
   onScorePending,
-  onOpenSettings,
+  onOpenAiSettings,
   onCancel,
 }: Props) {
   const lines = report && reportLines(report, siteName)
@@ -142,8 +142,8 @@ export function Header({
           {scoring?.error && (
             <p role="alert" className="warn notice-line">
               <span>AI 채점을 멈췄습니다. {scoring.error}</span>
-              {onOpenSettings && /로컬 AI|Ollama|OLLAMA_ORIGINS|ollama pull/i.test(scoring.error) && (
-                <button type="button" onClick={onOpenSettings}>
+              {onOpenAiSettings && /로컬 AI|Ollama|OLLAMA_ORIGINS|ollama pull/i.test(scoring.error) && (
+                <button type="button" onClick={onOpenAiSettings}>
                   로컬 AI 설치·연결 도우미
                 </button>
               )}
