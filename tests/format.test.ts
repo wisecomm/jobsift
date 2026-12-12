@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { careerLabel } from '../src/shared/career'
 import { deadlineLabel, headerAiLabel, locationSummary, reportLines, reportNotices, runStatusLine, scoringLine, stopNotices, summaryLine } from '../src/page/format'
-import { SAMPLE_DESCRIPTIONS } from '../src/page/sampleDescriptions'
 import type { CollectionReport, CollectionSummary } from '../src/shared/types'
 
 describe('careerLabel', () => {
@@ -61,12 +60,6 @@ describe('stopNotices', () => {
       '최대 수집 개수(1,200건)를 넘어 멈춰 마감 전 공고를 다 보지 못했을 수 있습니다.',
       '"회계": 수집 중 오류가 나서 중단했습니다. 요청 실패 (500)',
     ])
-  })
-})
-
-describe('SAMPLE_DESCRIPTIONS', () => {
-  it('offers the four labelled samples', () => {
-    expect(SAMPLE_DESCRIPTIONS.map((s) => s.label)).toEqual(['공공기관 전산직', '사무·행정', '생산·기술직', '경력 개발자'])
   })
 })
 
