@@ -4,6 +4,7 @@ import type { AiInput } from '../ai/settings'
 import type { AiProvider, AiSettingsView, AiUsageRecord, LocalSetupState } from '../shared/types'
 import { formatDateTime } from './format'
 import { LocalAiSetup } from './LocalAiSetup'
+import { KeySetupGuide } from './SetupGuide'
 
 interface Props {
   ai: AiSettingsView
@@ -179,16 +180,6 @@ export function AiView({ ai, aiUsage, onSave, onCheckKey, onDeleteKey, onClearAi
             </button>
           )}
         </div>
-        {isLocal && (
-          <LocalAiSetup
-            endpoint={localEndpoint}
-            model={currentModel}
-            disabled={pending}
-            onSelectModel={(selected) => setDraftModels((prev) => ({ ...prev, local: selected }))}
-            onProbe={onProbeLocal}
-            onPullModel={onPullLocalModel}
-          />
-        )}
         {aiUsage && (
           <div className="ai-usage">
             <div className="ai-usage-head">
@@ -224,18 +215,29 @@ export function AiView({ ai, aiUsage, onSave, onCheckKey, onDeleteKey, onClearAi
             )}
           </div>
         )}
-        {isLocal ? (
-          <ul className="ai-notes">
-            <li>모든 채점은 내 PC의 로컬 서버에서만 처리되며, API 키나 외부 서버 전송이 필요 없습니다.</li>
-            <li>Windows 8GB RAM 권장 설정: Ollama 설치 후 터미널에서 <code>ollama pull exaone3.5:2.4b</code> 를 실행하세요 (LG EXAONE 3.5 2.4B Q4_K_M, 한국어 특화).</li>
-            <li>Ollama 사용 시 크롬 확장 프로그램 접속 허용을 위해 Windows 환경 변수에 <code>OLLAMA_ORIGINS=*</code> 를 추가한 뒤 Ollama를 다시 실행해 주세요.</li>
-          </ul>
-        ) : (
+        {!isLocal && (
           <ul className="ai-notes">
             <li>키는 이 브라우저 프로필에 암호화 없이 저장되며, {hostName} 외에는 어디로도 보내지 않습니다.</li>
-            <li>채점할 때 공고의 제목, 회사, 직무 태그, 경력, 고용형태, 지역과 조건 설정의 "내가 원하는 일" 글이 {hostName}(으)로 전송됩니다.</li>
             <li>사용량 제한이나 요금은 내 키를 기준으로 {hostName}이(가) 정합니다.</li>
           </ul>
+        )}
+        {isLocal && (
+          <LocalAiSetup
+            endpoint={localEndpoint}
+            model={currentModel}
+            disabled={pending}
+            onSelectModel={(selected) => setDraftModels((prev) => ({ ...prev, local: selected }))}
+            onProbe={onProbeLocal}
+            onPullModel={onPullLocalModel}
+          />
+        )}
+        {!isLocal && (
+          <KeySetupGuide
+            provider={provider === 'exaone' ? 'exaone' : 'gemini'}
+            hasKey={providerHasKey}
+            canCheck={!pending && (providerHasKey || currentKey.trim() !== '')}
+            onCheck={() => void run(() => onCheckKey(provider, currentKey, currentModel, undefined))}
+          />
         )}
       </fieldset>
 

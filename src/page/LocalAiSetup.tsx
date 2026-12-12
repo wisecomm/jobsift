@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { LOCAL_DEFAULT_MODEL } from '../ai/constants'
 import { buildOllamaSetupScript, setupCommandsText, type SetupOs } from '../ai/localSetup'
 import type { LocalSetupState } from '../shared/types'
+import { doneBadge, SetupGuide, type GuideStep } from './SetupGuide'
 
 interface Props {
   endpoint: string
@@ -95,145 +96,119 @@ export function LocalAiSetup({ endpoint, model, disabled = false, onSelectModel,
     }
   }
 
-  const isFullyReady = status?.kind === 'ready' && status.modelInstalled
-  const serverStep =
-    !status
-      ? { mark: '…', cls: 'pending', text: '확인 중' }
-      : status.kind === 'ready'
-        ? { mark: '✓', cls: 'ok', text: status.isOllama ? 'Ollama 실행 중' : '로컬 서버 실행 중' }
-        : status.kind === 'corsBlocked'
-          ? { mark: '✓', cls: 'ok', text: '서버 실행 중' }
-          : status.kind === 'invalidUrl'
-            ? { mark: '!', cls: 'err', text: '서버 주소 형식 오류' }
-            : { mark: '✕', cls: 'err', text: status.detail || '서버 미실행' }
-
-  const corsStep =
-    !status
-      ? { mark: '…', cls: 'pending', text: '확인 중' }
-      : status.kind === 'ready'
-        ? { mark: '✓', cls: 'ok', text: '확장 프로그램 허용됨' }
-        : status.kind === 'corsBlocked'
-          ? { mark: '!', cls: 'err', text: '차단됨 (OLLAMA_ORIGINS=* 필요)' }
-          : { mark: '–', cls: 'pending', text: '서버 연결 후 확인' }
-
-  const modelStep =
-    !status || status.kind !== 'ready'
-      ? { mark: '–', cls: 'pending', text: `${targetModel} 확인 대기` }
-      : status.modelInstalled
-        ? { mark: '✓', cls: 'ok', text: `${targetModel} 설치 완료` }
-        : { mark: '!', cls: 'err', text: `${targetModel} 미설치` }
-
+  const serverUp = status?.kind === 'ready' || status?.kind === 'corsBlocked'
+  const allowed = status?.kind === 'ready'
+  const modelReady = status?.kind === 'ready' && status.modelInstalled
   const downloadUrl = os === 'windows' ? 'https://ollama.com/download/windows' : 'https://ollama.com/download/mac'
   const commands = setupCommandsText(os, targetModel)
+  const busy = disabled || checking || pulling
+
+  const steps: GuideStep[] = [
+    {
+      title: 'Ollama 설치',
+      state: serverUp ? 'done' : status && !checking ? 'error' : 'todo',
+      body: (
+        <>
+          <p>AI를 내 PC에서 돌려 주는 무료 프로그램입니다. 내려받아 설치하면 자동으로 켜집니다.</p>
+          {status?.kind === 'offline' && <p className="warn">Ollama에 연결할 수 없습니다 ({status.detail}). 설치했다면 Ollama를 실행해 주세요.</p>}
+          {status?.kind === 'invalidUrl' && <p className="warn">위의 로컬 AI 서버 주소 형식이 올바르지 않습니다.</p>}
+          <div className="step-actions">
+            <a className="button-link" href={downloadUrl} target="_blank" rel="noreferrer">
+              Ollama 내려받기 ({os === 'windows' ? 'Windows' : 'macOS'}) ↗
+            </a>
+          </div>
+        </>
+      ),
+    },
+    {
+      title: '확장 프로그램 접속 허용',
+      state: allowed ? 'done' : status?.kind === 'corsBlocked' ? 'error' : 'todo',
+      body: (
+        <>
+          <p>
+            Ollama가 jobsift의 요청을 받도록 허용합니다. 설정 파일을 받아 한 번 실행하면 허용과 모델 설치까지 함께 합니다. 실행한 뒤 Ollama를 다시
+            켜세요.
+          </p>
+          {status?.kind === 'corsBlocked' && <p className="warn">Ollama가 확장 프로그램 접속을 막고 있습니다(403). 이 단계를 진행해 주세요.</p>}
+          <div className="step-actions">
+            <button type="button" onClick={downloadScript}>
+              {os === 'windows' ? 'Windows' : 'macOS'}용 설정 파일 받기 ({os === 'windows' ? '.bat' : '.command'})
+            </button>
+            <button type="button" onClick={() => void copyCommands()}>
+              {copied ? '명령어 복사됨 ✓' : '명령어 복사'}
+            </button>
+            <button type="button" className="link-button" onClick={() => setOs(os === 'windows' ? 'mac' : 'windows')}>
+              {os === 'windows' ? 'macOS' : 'Windows'}를 쓰시나요?
+            </button>
+          </div>
+          <details className="cmd-details">
+            <summary>실행되는 명령어 보기</summary>
+            <pre className="cmd-block"><code>{commands}</code></pre>
+            {os === 'mac' && <small>macOS에서 .command 파일이 보안 경고로 막히면 터미널에 명령어를 붙여 넣어 실행하세요.</small>}
+          </details>
+        </>
+      ),
+    },
+    {
+      title: 'AI 모델 받기',
+      state: modelReady ? 'done' : status?.kind === 'ready' ? 'error' : 'todo',
+      body: (
+        <>
+          <p>
+            <code>{targetModel}</code> 한국어 모델입니다{targetModel === LOCAL_DEFAULT_MODEL ? ' (약 1.6GB)' : ''}. 인터넷 속도에 따라 몇 분 걸립니다.
+          </p>
+          {status?.kind === 'ready' && !status.modelInstalled && !status.isOllama && (
+            <p className="warn">로컬 서버에 이 모델이 없습니다. LM Studio나 llama.cpp에서 모델을 불러온 뒤 다시 확인해 주세요.</p>
+          )}
+          {status?.kind === 'ready' && !status.modelInstalled && status.isOllama && (
+            <div className="step-actions">
+              <button type="button" className="primary" disabled={busy} onClick={() => void pullNow()}>
+                {pulling ? '모델 받는 중…' : '모델 설치'}
+              </button>
+            </div>
+          )}
+          {pullProgress && <p className="hint">{pullProgress}</p>}
+          {pullError && <p role="alert" className="warn">{pullError}</p>}
+          {status?.kind === 'ready' && status.models.length > 0 && (
+            <div className="local-model-chips">
+              <span className="hint">이 PC에 있는 모델 (눌러서 선택):</span>
+              {status.models.map((name) => (
+                <button
+                  key={name}
+                  type="button"
+                  className={name.toLowerCase() === targetModel.toLowerCase() ? 'model-chip active' : 'model-chip'}
+                  onClick={() => onSelectModel(name)}
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
+          )}
+        </>
+      ),
+    },
+    {
+      title: '연결 확인 후 저장',
+      state: modelReady ? 'done' : 'todo',
+      body: (
+        <>
+          <p>위 단계가 모두 체크되면 아래의 저장을 누르세요. 그다음부터는 수집할 때마다 자동으로 채점합니다.</p>
+          <div className="step-actions">
+            <button type="button" disabled={busy} onClick={() => void checkNow()}>
+              {checking ? '확인 중…' : '다시 확인'}
+            </button>
+          </div>
+        </>
+      ),
+    },
+  ]
 
   return (
-    <div className="local-setup" aria-label="로컬 AI 설치 도우미">
-      <div className="local-setup-head">
-        <strong>로컬 AI 설치 · 연결 도우미</strong>
-        <button type="button" disabled={disabled || checking || pulling} onClick={() => void checkNow()}>
-          {checking ? '확인 중…' : '상태 다시 확인'}
-        </button>
-      </div>
-
-      <ol className="local-checks">
-        <li className={`check-item ${serverStep.cls}`}>
-          <span className="check-mark" aria-hidden="true">{serverStep.mark}</span>
-          <span><strong>1. 서버 실행</strong>: {serverStep.text}</span>
-        </li>
-        <li className={`check-item ${corsStep.cls}`}>
-          <span className="check-mark" aria-hidden="true">{corsStep.mark}</span>
-          <span><strong>2. 크롬 허용</strong>: {corsStep.text}</span>
-        </li>
-        <li className={`check-item ${modelStep.cls}`}>
-          <span className="check-mark" aria-hidden="true">{modelStep.mark}</span>
-          <span><strong>3. 모델 준비</strong>: {modelStep.text}</span>
-        </li>
-      </ol>
-
-      {status?.kind === 'ready' && !status.modelInstalled && (
-        <div className="local-action-box">
-          {status.isOllama ? (
-            <>
-              <p>Ollama 서버는 정상 연결되었지만 <code>{targetModel}</code> 모델이 아직 설치되어 있지 않습니다.</p>
-              <div className="form-actions">
-                <button type="button" className="primary" disabled={disabled || pulling} onClick={() => void pullNow()}>
-                  {pulling ? '모델 다운로드 중…' : `${targetModel} 모델 지금 다운로드`}
-                </button>
-              </div>
-              {pullProgress && <p className="hint">{pullProgress}</p>}
-              {pullError && <p role="alert" className="warn">{pullError}</p>}
-            </>
-          ) : (
-            <p>로컬 서버에 <code>{targetModel}</code> 모델이 로드되어 있지 않습니다. LM Studio 또는 llama.cpp에서 모델을 불러온 뒤 다시 확인해 주세요.</p>
-          )}
-        </div>
-      )}
-
-      {status?.kind === 'ready' && status.models.length > 0 && (
-        <div className="local-models">
-          <span className="hint">이 PC에 설치된 모델 (클릭하여 선택):</span>
-          <div className="local-model-chips">
-            {status.models.map((name) => (
-              <button
-                key={name}
-                type="button"
-                className={name.toLowerCase() === targetModel.toLowerCase() ? 'model-chip active' : 'model-chip'}
-                onClick={() => onSelectModel(name)}
-              >
-                {name}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {status?.kind === 'corsBlocked' && (
-        <p role="alert" className="warn">
-          Ollama 서버가 실행 중이지만 크롬 확장 프로그램 접근을 차단하고 있습니다(403). 아래 2단계 원클릭 설정 파일을 실행하거나 환경 변수 <code>OLLAMA_ORIGINS=*</code>를 설정한 뒤 Ollama를 다시 실행해 주세요.
-        </p>
-      )}
-
-      <details className="local-guide" open={!isFullyReady}>
-        <summary>{isFullyReady ? '설치 · 재설정 안내 보기 (준비 완료됨)' : '처음 설치하시나요? 2단계 설치 안내 (Windows / macOS)'}</summary>
-        <div className="local-guide-body">
-          <div className="os-tabs" role="group" aria-label="운영체제 선택">
-            <button type="button" aria-pressed={os === 'windows'} onClick={() => setOs('windows')}>
-              Windows (8GB RAM 권장)
-            </button>
-            <button type="button" aria-pressed={os === 'mac'} onClick={() => setOs('mac')}>
-              macOS
-            </button>
-          </div>
-
-          <ol className="guide-steps">
-            <li>
-              <strong>Ollama 설치</strong>:{' '}
-              <a href={downloadUrl} target="_blank" rel="noreferrer">
-                Ollama 공식 다운로드 ({os === 'windows' ? 'Windows용' : 'macOS용'}) ↗
-              </a>
-              를 내려받아 설치합니다.
-            </li>
-            <li>
-              <strong>크롬 허용 + <code>{targetModel}</code> 모델 설치</strong>: 아래 원클릭 설정 파일을 내려받아 더블클릭하거나, 터미널에 명령어를 붙여넣어 실행합니다.
-              <div className="form-actions">
-                <button type="button" onClick={downloadScript}>
-                  원클릭 설정 파일 내려받기 ({os === 'windows' ? '.bat' : '.command'})
-                </button>
-                <button type="button" onClick={() => void copyCommands()}>
-                  {copied ? '명령어 복사됨 ✓' : '터미널 명령어 복사'}
-                </button>
-              </div>
-              <pre className="cmd-block"><code>{commands}</code></pre>
-              {os === 'mac' && (
-                <small>macOS에서 <code>.command</code> 실행이 보안 차단되면 터미널을 열고 위 명령어를 복사해 붙여넣어 실행하세요.</small>
-              )}
-            </li>
-            <li>
-              <strong>연결 확인 및 저장</strong>: 설치가 끝나면 위의 <strong>상태 다시 확인</strong>을 눌러 3단계가 모두 ✓인지 확인한 뒤 아래 <strong>저장</strong>을 누릅니다.
-            </li>
-          </ol>
-        </div>
-      </details>
-    </div>
+    <SetupGuide
+      title="설치 방법 · 로컬 AI"
+      intro="내 PC에서 AI를 돌립니다. API 키가 필요 없고, 공고와 이력서 내용이 내 PC 밖으로 나가지 않습니다. 처음 한 번만 하면 됩니다."
+      badge={status ? doneBadge(steps) : { text: '확인 중…', ok: false }}
+      steps={steps}
+    />
   )
 }

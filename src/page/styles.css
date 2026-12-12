@@ -869,93 +869,146 @@ textarea {
   font-size: 12px;
 }
 
-.local-setup {
+.setup-guide {
   border: 1px solid var(--border);
   border-radius: 10px;
   padding: 12px 14px;
   background: var(--subtle);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 6px;
   font-size: 13px;
 }
 
-.local-setup-head {
+.setup-guide > .hint {
+  margin: 0;
+}
+
+.setup-guide-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  flex-wrap: wrap;
+  font-size: 15px;
 }
 
-.local-setup-head button {
-  padding: 4px 10px;
+.guide-badge {
   font-size: 12px;
-}
-
-.local-checks {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.check-item {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  padding: 8px 10px;
-  border-radius: 8px;
+  padding: 2px 10px;
+  border-radius: 999px;
   background: var(--surface);
   border: 1px solid var(--border);
-  line-height: 1.35;
+  color: var(--muted);
 }
 
-.check-item.ok {
+.guide-badge.ok {
+  color: var(--ok-text);
   border-color: var(--ok-text);
 }
 
-.check-item.err {
-  border-color: var(--warn-text);
-  background: var(--warn-bg);
-  color: var(--warn-text);
+.setup-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }
 
-.check-mark {
-  font-weight: 700;
-  flex: none;
+.setup-step {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
 }
 
-.check-item.ok .check-mark {
-  color: var(--ok-text);
-}
-
-.local-action-box {
+.step-num {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 10px 12px;
-  border-radius: 8px;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
   background: var(--surface);
   border: 1px solid var(--border);
+  color: var(--muted);
 }
 
-.local-action-box p {
-  margin: 0;
+.setup-step.done .step-num {
+  color: var(--ok-text);
+  border-color: var(--ok-text);
 }
 
-.local-models {
+.setup-step.error .step-num {
+  color: var(--warn-text);
+  border-color: var(--warn-text);
+  background: var(--warn-bg);
+}
+
+.step-body {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
+  line-height: 1.5;
+}
+
+.step-body p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.step-body p.warn,
+.step-body p.hint {
+  color: inherit;
+}
+
+.step-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.step-actions button,
+.button-link {
+  padding: 4px 12px;
+  font-size: 12.5px;
+}
+
+.button-link {
+  display: inline-block;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--accent);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.button-link:hover {
+  border-color: var(--accent);
+}
+
+.link-button {
+  border: none;
+  background: none;
+  color: var(--accent);
+  padding: 4px 2px;
+}
+
+.cmd-details summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 12px;
 }
 
 .local-model-chips {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 6px;
+  margin-top: 4px;
 }
 
 .model-chip {
@@ -972,61 +1025,6 @@ textarea {
   font-weight: 700;
 }
 
-.local-guide {
-  border-top: 1px solid var(--border);
-  padding-top: 8px;
-}
-
-.local-guide summary {
-  cursor: pointer;
-  font-weight: 600;
-  color: var(--text);
-}
-
-.local-guide-body {
-  margin-top: 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.os-tabs {
-  display: inline-flex;
-  gap: 6px;
-}
-
-.os-tabs button {
-  padding: 4px 12px;
-  font-size: 12.5px;
-  background: var(--surface);
-}
-
-.os-tabs button[aria-pressed='true'] {
-  background: var(--accent);
-  color: var(--accent-text);
-  border-color: var(--accent);
-  font-weight: 600;
-}
-
-.guide-steps {
-  margin: 0;
-  padding-left: 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  line-height: 1.5;
-}
-
-.guide-steps .form-actions {
-  margin-top: 6px;
-  flex-wrap: wrap;
-}
-
-.guide-steps a {
-  color: var(--accent);
-  font-weight: 600;
-}
-
 .cmd-block {
   margin: 6px 0 2px;
   padding: 8px 10px;
@@ -1036,12 +1034,6 @@ textarea {
   overflow-x: auto;
   font-size: 12px;
   line-height: 1.45;
-}
-
-@media (max-width: 720px) {
-  .local-checks {
-    grid-template-columns: 1fr;
-  }
 }
 
 .sites {
