@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { LOCAL_DEFAULT_MODEL } from '../ai/constants'
-import { buildOllamaSetupScript, setupCommandsText, startServerCommand, type SetupOs } from '../ai/localSetup'
+import { buildOllamaSetupScript, MAC_SCRIPT_RUN_COMMAND, setupCommandsText, startServerCommand, type SetupOs } from '../ai/localSetup'
 import type { LocalSetupState } from '../shared/types'
 import { doneBadge, SetupGuide, type GuideStep } from './SetupGuide'
 
@@ -37,7 +37,7 @@ export function LocalAiSetup({ endpoint, model, disabled = false, onSelectModel,
   const [pulling, setPulling] = useState(false)
   const [pullProgress, setPullProgress] = useState<string | null>(null)
   const [pullError, setPullError] = useState<string | null>(null)
-  const [copied, setCopied] = useState<'setup' | 'start' | null>(null)
+  const [copied, setCopied] = useState<'setup' | 'start' | 'run' | null>(null)
 
   const targetModel = model.trim() || LOCAL_DEFAULT_MODEL
   const probeRef = useRef(onProbe)
@@ -85,8 +85,8 @@ export function LocalAiSetup({ endpoint, model, disabled = false, onSelectModel,
     downloadTextFile(script.filename, script.content, script.mimeType)
   }
 
-  async function copyText(which: 'setup' | 'start') {
-    const text = which === 'setup' ? setupCommandsText(os, targetModel) : startServerCommand(os)
+  async function copyText(which: 'setup' | 'start' | 'run') {
+    const text = which === 'setup' ? setupCommandsText(os, targetModel) : which === 'start' ? startServerCommand(os) : MAC_SCRIPT_RUN_COMMAND
     try {
       await navigator.clipboard.writeText(text)
       setCopied(which)
@@ -159,10 +159,23 @@ export function LocalAiSetup({ endpoint, model, disabled = false, onSelectModel,
               {os === 'windows' ? 'macOS' : 'Windows'}를 쓰시나요?
             </button>
           </div>
+          {os === 'mac' && (
+            <>
+              <p>
+                받은 파일은 macOS가 바로 실행하지 못하게 막습니다("permission denied"). 터미널에 아래 명령을 붙여 넣어 실행하세요. 같은 파일을 여러 번
+                받아 이름이 바뀌었다면(예: "… (1).command") 그 이름으로 바꿔 주세요.
+              </p>
+              <pre className="cmd-block"><code>{MAC_SCRIPT_RUN_COMMAND}</code></pre>
+              <div className="step-actions">
+                <button type="button" onClick={() => void copyText('run')}>
+                  {copied === 'run' ? '실행 명령 복사됨 ✓' : '실행 명령 복사'}
+                </button>
+              </div>
+            </>
+          )}
           <details className="cmd-details">
             <summary>실행되는 명령어 보기</summary>
             <pre className="cmd-block"><code>{commands}</code></pre>
-            {os === 'mac' && <small>macOS에서 .command 파일이 보안 경고로 막히면 터미널에 명령어를 붙여 넣어 실행하세요.</small>}
           </details>
         </>
       ),

@@ -224,6 +224,9 @@ export function setupCommandsText(os: SetupOs, rawModel: string): string {
   ].join('\n')
 }
 
+/** Downloaded files lose the execute bit, so the macOS script is run through bash rather than double-clicked. */
+export const MAC_SCRIPT_RUN_COMMAND = 'bash ~/Downloads/jobsift-ollama-setup.command'
+
 export const MAC_SERVER_AGENT = 'com.jobsift.ollama'
 export const MAC_ORIGINS_AGENT = 'com.jobsift.ollama-origins'
 
