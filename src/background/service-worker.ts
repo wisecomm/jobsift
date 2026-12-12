@@ -349,7 +349,7 @@ async function handle(request: Request, onProgress?: (text: string) => void, onC
           }),
         onProgress,
       )
-      case 'scorePending':
+    case 'scorePending':
       return exclusive(async (signal) => {
         onProgress?.('AI 채점 준비 중…')
         const [criteria, ai, store] = await Promise.all([readCriteria(), loadAiSettings(chrome.storage.local), storePromise])
@@ -374,7 +374,8 @@ async function handle(request: Request, onProgress?: (text: string) => void, onC
     case 'resetCollect':
       activeAbort?.abort()
       return exclusive(async (signal) => {
-        if (signal.aborted) return collectNow({ signal, onProgress, onCommitted })
+        // Cancelled while queued: leave the stored postings alone and skip a collection that would only report every keyword as stopped.
+        if (signal.aborted) throw new Error('초기화를 취소했습니다. 저장된 공고는 그대로 남아 있습니다.')
         onProgress?.('저장된 공고를 초기화하는 중…')
         await (await storePromise).clearAll()
         await clearSiteRuns(chrome.storage.local)
