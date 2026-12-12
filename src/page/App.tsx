@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { AiInput } from '../ai/settings'
-import { LAST_SITE_MESSAGE, moveSite, setSiteKeywords, setSiteMaxItems, toggleSite } from '../engine/siteSettings'
+import { hasOwnSiteKeywords, LAST_SITE_MESSAGE, moveSite, setSiteKeywords, setSiteMaxItems, toggleSite } from '../engine/siteSettings'
 import type { SiteSettingsView } from '../shared/messages'
 import type { AiSettingsView, AiUsageRecord, CollectionReport, PostingKey, PostingPatch, ScoringSummary, SearchCriteria, StoredPosting } from '../shared/types'
 import { send, updatePosting } from './api'
@@ -66,7 +66,7 @@ export function App() {
         setPostings(list)
         setPending(waiting)
         setTab(
-          saved.keywords.length === 0 && !siteState.settings.enabledSites.some((id) => (siteState.settings.keywordsBySite?.[id]?.length ?? 0) > 0)
+          saved.keywords.length === 0 && !hasOwnSiteKeywords(siteState.settings)
             ? 'settings'
             : 'postings',
         )

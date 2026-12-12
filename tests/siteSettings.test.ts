@@ -3,6 +3,7 @@ import { parseAdapter } from '../src/adapter/schema'
 import {
   DEFAULT_MAX_ITEMS,
   defaultSiteMaxItems,
+  hasOwnSiteKeywords,
   keywordsBySiteChanged,
   loadSiteSettings,
   moveSite,
@@ -28,6 +29,22 @@ describe('parseSiteSettings', () => {
   it('defaults to every available site when nothing is stored', () => {
     expect(parseSiteSettings(undefined, ALL)).toEqual({ enabledSites: ALL, siteOrder: ALL })
     expect(parseSiteSettings({ enabledSites: 'jobkorea' }, ALL)).toEqual({ enabledSites: ALL, siteOrder: ALL })
+  })
+
+  it('starts LinkedIn with English keywords only when nothing is stored', () => {
+    const withLinkedin = [...ALL, 'linkedin']
+    expect(parseSiteSettings(undefined, withLinkedin).keywordsBySite).toEqual({
+      linkedin: ['Developer', 'Software Engineer', 'Systems Engineer', 'IT Support'],
+    })
+    expect(parseSiteSettings({ enabledSites: withLinkedin }, withLinkedin).keywordsBySite).toBeUndefined()
+  })
+
+  it('does not count the shipped LinkedIn keywords as the user setting up a search', () => {
+    const withLinkedin = [...ALL, 'linkedin']
+    const fresh = parseSiteSettings(undefined, withLinkedin)
+    expect(hasOwnSiteKeywords(fresh)).toBe(false)
+    expect(hasOwnSiteKeywords(setSiteKeywords(fresh, 'linkedin', ['Developer']))).toBe(true)
+    expect(hasOwnSiteKeywords(setSiteKeywords(fresh, 'second', ['전자']))).toBe(true)
   })
 
   it('keeps the stored choice, migrates missing siteOrder, and drops unknown ids', () => {

@@ -62,10 +62,31 @@ function normalizeKeywordsBySite(
 
 export const DEFAULT_MAX_ITEMS = 2000
 
-export const defaultSiteSettings = (availableIds: readonly string[]): SiteSettings => ({
-  enabledSites: [...availableIds],
-  siteOrder: [...availableIds],
-})
+/**
+ * Search words a site starts with before the user has saved any site settings.
+ * LinkedIn Korea lists mostly English titles, so the Korean shared keywords find little there.
+ */
+export const DEFAULT_KEYWORDS_BY_SITE: Readonly<Record<string, readonly string[]>> = {
+  linkedin: ['Developer', 'Software Engineer', 'Systems Engineer', 'IT Support'],
+}
+
+/** Only for a profile that has never saved site settings: once saved, an emptied keyword box stays empty. */
+export const defaultSiteSettings = (availableIds: readonly string[]): SiteSettings => {
+  const keywordsBySite = normalizeKeywordsBySite(DEFAULT_KEYWORDS_BY_SITE, availableIds)
+  return {
+    enabledSites: [...availableIds],
+    siteOrder: [...availableIds],
+    ...(keywordsBySite ? { keywordsBySite } : {}),
+  }
+}
+
+/** Whether some enabled site has search words the user typed, as opposed to none or the shipped defaults. */
+export const hasOwnSiteKeywords = (settings: Pick<SiteSettings, 'enabledSites' | 'keywordsBySite'>): boolean =>
+  settings.enabledSites.some((id) => {
+    const list = settings.keywordsBySite?.[id] ?? []
+    const preset = DEFAULT_KEYWORDS_BY_SITE[id] ?? []
+    return list.length > 0 && list.join('\n') !== preset.join('\n')
+  })
 
 export const defaultSiteMaxItems = (_adapter?: Pick<SiteAdapter, 'search'>): number => DEFAULT_MAX_ITEMS
 
