@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { LOCAL_DEFAULT_MODEL } from '../ai/constants'
-import { buildOllamaSetupScript, setupCommandsText, type SetupOs } from '../ai/localSetup'
+import { buildOllamaSetupScript, setupCommandsText, startServerCommand, type SetupOs } from '../ai/localSetup'
 import type { LocalSetupState } from '../shared/types'
 import { doneBadge, SetupGuide, type GuideStep } from './SetupGuide'
 
@@ -37,7 +37,7 @@ export function LocalAiSetup({ endpoint, model, disabled = false, onSelectModel,
   const [pulling, setPulling] = useState(false)
   const [pullProgress, setPullProgress] = useState<string | null>(null)
   const [pullError, setPullError] = useState<string | null>(null)
-  const [copied, setCopied] = useState(false)
+  const [copied, setCopied] = useState<'setup' | 'start' | null>(null)
 
   const targetModel = model.trim() || LOCAL_DEFAULT_MODEL
   const probeRef = useRef(onProbe)
@@ -85,12 +85,12 @@ export function LocalAiSetup({ endpoint, model, disabled = false, onSelectModel,
     downloadTextFile(script.filename, script.content, script.mimeType)
   }
 
-  async function copyCommands() {
-    const text = setupCommandsText(os, targetModel)
+  async function copyText(which: 'setup' | 'start') {
+    const text = which === 'setup' ? setupCommandsText(os, targetModel) : startServerCommand(os)
     try {
       await navigator.clipboard.writeText(text)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2_000)
+      setCopied(which)
+      setTimeout(() => setCopied(null), 2_000)
     } catch {
       // clipboard blocked
     }
@@ -105,12 +105,29 @@ export function LocalAiSetup({ endpoint, model, disabled = false, onSelectModel,
 
   const steps: GuideStep[] = [
     {
-      title: 'Ollama 설치',
+      title: 'Ollama 설치·실행',
       state: serverUp ? 'done' : status && !checking ? 'error' : 'todo',
       body: (
         <>
-          <p>AI를 내 PC에서 돌려 주는 무료 프로그램입니다. 내려받아 설치하면 자동으로 켜집니다.</p>
-          {status?.kind === 'offline' && <p className="warn">Ollama에 연결할 수 없습니다 ({status.detail}). 설치했다면 Ollama를 실행해 주세요.</p>}
+          <p>AI를 내 PC에서 돌려 주는 무료 프로그램입니다. 앱으로 설치하면 자동으로 켜지고, PC를 다시 켠 뒤에는 꺼져 있을 수 있습니다.</p>
+          {status?.kind === 'offline' && (
+            <>
+              <p className="warn">Ollama가 꺼져 있거나 설치되지 않았습니다 ({status.detail}).</p>
+              <p>
+                이미 설치했다면 Ollama 앱을 실행하거나, {os === 'windows' ? '명령 프롬프트' : '터미널'}에 아래 명령을 붙여 넣고 창을 열어 둔 채 "다시
+                확인"을 누르세요.
+              </p>
+              <pre className="cmd-block"><code>{startServerCommand(os)}</code></pre>
+              <div className="step-actions">
+                <button type="button" onClick={() => void copyText('start')}>
+                  {copied === 'start' ? '실행 명령 복사됨 ✓' : '실행 명령 복사'}
+                </button>
+                <button type="button" disabled={busy} onClick={() => void checkNow()}>
+                  {checking ? '확인 중…' : '다시 확인'}
+                </button>
+              </div>
+            </>
+          )}
           {status?.kind === 'invalidUrl' && <p className="warn">위의 로컬 AI 서버 주소 형식이 올바르지 않습니다.</p>}
           <div className="step-actions">
             <a className="button-link" href={downloadUrl} target="_blank" rel="noreferrer">
@@ -134,8 +151,8 @@ export function LocalAiSetup({ endpoint, model, disabled = false, onSelectModel,
             <button type="button" onClick={downloadScript}>
               {os === 'windows' ? 'Windows' : 'macOS'}용 설정 파일 받기 ({os === 'windows' ? '.bat' : '.command'})
             </button>
-            <button type="button" onClick={() => void copyCommands()}>
-              {copied ? '명령어 복사됨 ✓' : '명령어 복사'}
+            <button type="button" onClick={() => void copyText('setup')}>
+              {copied === 'setup' ? '명령어 복사됨 ✓' : '명령어 복사'}
             </button>
             <button type="button" className="link-button" onClick={() => setOs(os === 'windows' ? 'mac' : 'windows')}>
               {os === 'windows' ? 'macOS' : 'Windows'}를 쓰시나요?

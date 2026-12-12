@@ -202,6 +202,11 @@ function sanitizeModelArg(raw: string): string {
   return cleaned || LOCAL_DEFAULT_MODEL
 }
 
+/** One line that starts the Ollama server with extension access allowed, for a terminal the user keeps open. */
+export function startServerCommand(os: SetupOs): string {
+  return os === 'windows' ? 'set OLLAMA_ORIGINS=*&& ollama serve' : 'OLLAMA_ORIGINS="*" ollama serve'
+}
+
 export function setupCommandsText(os: SetupOs, rawModel: string): string {
   const model = sanitizeModelArg(rawModel)
   if (os === 'windows') {

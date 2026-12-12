@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { LOCAL_DEFAULT_ENDPOINT, LOCAL_DEFAULT_MODEL } from '../src/ai/constants'
 import { isValidLocalEndpoint, normalizeLocalEndpoint, scoreLocalBatch } from '../src/ai/local'
-import { buildOllamaSetupScript, modelMatches, probeLocalServer, pullOllamaModel, setupCommandsText } from '../src/ai/localSetup'
+import { buildOllamaSetupScript, modelMatches, probeLocalServer, pullOllamaModel, setupCommandsText, startServerCommand } from '../src/ai/localSetup'
 import { formatAiError } from '../src/ai/parseScores'
 import { checkProviderKey, scoreWithProvider } from '../src/ai/provider'
 import type { ScoreItem } from '../src/ai/types'
@@ -250,5 +250,7 @@ describe('local AI setup probe, pull, and script generation', () => {
 
     expect(setupCommandsText('windows', 'exaone3.5:2.4b')).toContain('setx OLLAMA_ORIGINS "*"')
     expect(setupCommandsText('mac', 'exaone3.5:2.4b')).toContain('ollama pull exaone3.5:2.4b')
+    expect(startServerCommand('mac')).toBe('OLLAMA_ORIGINS="*" ollama serve')
+    expect(startServerCommand('windows')).toBe('set OLLAMA_ORIGINS=*&& ollama serve')
   })
 })
