@@ -115,8 +115,9 @@ export function LocalAiSetup({ endpoint, model, disabled = false, onSelectModel,
               <p className="warn">Ollama가 꺼져 있거나 설치되지 않았습니다 ({status.detail}).</p>
               <p>
                 이미 설치했다면 Ollama 앱을 실행하거나, {os === 'windows' ? '명령 프롬프트' : '터미널'}에 아래 명령을 붙여 넣고 창을 열어 둔 채 "다시
-                확인"을 누르세요.
+                확인"을 누르세요. 창을 닫으면 Ollama도 꺼집니다.
               </p>
+              <p>매번 켜기 번거로우면 2단계의 설정 파일을 한 번 실행하세요. PC에 로그인할 때마다 자동으로 켜집니다.</p>
               <pre className="cmd-block"><code>{startServerCommand(os)}</code></pre>
               <div className="step-actions">
                 <button type="button" onClick={() => void copyText('start')}>
@@ -143,8 +144,8 @@ export function LocalAiSetup({ endpoint, model, disabled = false, onSelectModel,
       body: (
         <>
           <p>
-            Ollama가 jobsift의 요청을 받도록 허용합니다. 설정 파일을 받아 한 번 실행하면 허용과 모델 설치까지 함께 합니다. 실행한 뒤 Ollama를 다시
-            켜세요.
+            Ollama가 jobsift의 요청을 받도록 허용합니다. 설정 파일을 받아 한 번 실행하면 허용, 로그인할 때 자동 실행, 모델 설치까지 함께
+            합니다.
           </p>
           {status?.kind === 'corsBlocked' && <p className="warn">Ollama가 확장 프로그램 접속을 막고 있습니다(403). 이 단계를 진행해 주세요.</p>}
           <div className="step-actions">

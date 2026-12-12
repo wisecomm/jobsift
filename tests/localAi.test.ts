@@ -247,6 +247,10 @@ describe('local AI setup probe, pull, and script generation', () => {
     expect(mac.filename).toBe('jobsift-ollama-setup.command')
     expect(mac.content).toContain('launchctl setenv OLLAMA_ORIGINS "*"')
     expect(mac.content).toContain('ollama pull "exaone3.5:2.4b"')
+    expect(mac.content).toContain('<string>com.jobsift.ollama</string>')
+    expect(mac.content).toContain('<key>OLLAMA_ORIGINS</key><string>*</string>')
+    expect(mac.content).toContain('launchctl bootstrap "$DOMAIN" "$AGENT"')
+    expect(win.content).toContain('ollama app.exe')
 
     expect(setupCommandsText('windows', 'exaone3.5:2.4b')).toContain('setx OLLAMA_ORIGINS "*"')
     expect(setupCommandsText('mac', 'exaone3.5:2.4b')).toContain('ollama pull exaone3.5:2.4b')

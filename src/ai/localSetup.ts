@@ -224,6 +224,9 @@ export function setupCommandsText(os: SetupOs, rawModel: string): string {
   ].join('\n')
 }
 
+export const MAC_SERVER_AGENT = 'com.jobsift.ollama'
+export const MAC_ORIGINS_AGENT = 'com.jobsift.ollama-origins'
+
 export function buildOllamaSetupScript(os: SetupOs, rawModel: string): { filename: string; content: string; mimeType: string } {
   const model = sanitizeModelArg(rawModel)
   if (os === 'windows') {
@@ -248,7 +251,12 @@ export function buildOllamaSetupScript(os: SetupOs, rawModel: string): { filenam
       'taskkill /IM "ollama app.exe" /F >nul 2>&1',
       'taskkill /IM ollama.exe /F >nul 2>&1',
       'timeout /t 2 /nobreak >nul',
-      'start "" /B ollama serve >nul 2>&1',
+      // The Windows installer's tray app starts at login and reads the setx value, so restarting it is enough.
+      'if exist "%LOCALAPPDATA%\\Programs\\Ollama\\ollama app.exe" (',
+      '  start "" "%LOCALAPPDATA%\\Programs\\Ollama\\ollama app.exe"',
+      ') else (',
+      '  start "Ollama" ollama serve',
+      ')',
       'timeout /t 3 /nobreak >nul',
       `echo 3/3. ${model} 모델 다운로드 중 (최초 1회, 약 1.6GB)...`,
       `ollama pull ${model}`,
@@ -258,7 +266,7 @@ export function buildOllamaSetupScript(os: SetupOs, rawModel: string): { filenam
       '  exit /b 1',
       ')',
       'echo.',
-      'echo [완료] 준비가 끝났습니다! JobSift 설정 화면에서 "상태 다시 확인"을 눌러 주세요.',
+      'echo [완료] 준비가 끝났습니다! JobSift 설정 화면에서 "다시 확인"을 눌러 주세요.',
       'pause',
     ]
     return {
@@ -288,15 +296,54 @@ export function buildOllamaSetupScript(os: SetupOs, rawModel: string): { filenam
     'echo "1/3. 크롬 확장 프로그램 허용 환경 변수(OLLAMA_ORIGINS=*) 설정 중..."',
     'launchctl setenv OLLAMA_ORIGINS "*"',
     'export OLLAMA_ORIGINS="*"',
-    'echo "2/3. Ollama 서버 시작 중..."',
-    'pkill -x ollama >/dev/null 2>&1 || true',
-    'sleep 1',
-    'OLLAMA_ORIGINS="*" nohup ollama serve >/tmp/jobsift-ollama.log 2>&1 &',
-    'sleep 2',
+    'AGENTS="$HOME/Library/LaunchAgents"',
+    'mkdir -p "$AGENTS"',
+    'DOMAIN="gui/$(id -u)"',
+    'echo "2/3. 로그인할 때 자동으로 켜지도록 등록하고 Ollama를 시작하는 중..."',
+    'if [ -d "/Applications/Ollama.app" ]; then',
+    '  # The app already starts at login; only the allow-list is lost on reboot, so restore it at login.',
+    `  AGENT="$AGENTS/${MAC_ORIGINS_AGENT}.plist"`,
+    '  cat > "$AGENT" <<PLIST',
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">',
+    '<plist version="1.0"><dict>',
+    `<key>Label</key><string>${MAC_ORIGINS_AGENT}</string>`,
+    '<key>ProgramArguments</key><array><string>/bin/launchctl</string><string>setenv</string><string>OLLAMA_ORIGINS</string><string>*</string></array>',
+    '<key>RunAtLoad</key><true/>',
+    '</dict></plist>',
+    'PLIST',
+    '  osascript -e \'quit app "Ollama"\' >/dev/null 2>&1 || true',
+    '  sleep 2',
+    '  open -a Ollama',
+    'else',
+    '  # Homebrew and other command-line installs never start on their own: run the server as a login item.',
+    '  OLLAMA_BIN="$(command -v ollama)"',
+    `  AGENT="$AGENTS/${MAC_SERVER_AGENT}.plist"`,
+    '  cat > "$AGENT" <<PLIST',
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">',
+    '<plist version="1.0"><dict>',
+    `<key>Label</key><string>${MAC_SERVER_AGENT}</string>`,
+    '<key>ProgramArguments</key><array><string>$OLLAMA_BIN</string><string>serve</string></array>',
+    '<key>EnvironmentVariables</key><dict><key>OLLAMA_ORIGINS</key><string>*</string></dict>',
+    '<key>RunAtLoad</key><true/>',
+    '<key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>',
+    '<key>StandardOutPath</key><string>/tmp/jobsift-ollama.log</string>',
+    '<key>StandardErrorPath</key><string>/tmp/jobsift-ollama.log</string>',
+    '</dict></plist>',
+    'PLIST',
+    '  pkill -x ollama >/dev/null 2>&1 || true',
+    '  sleep 1',
+    'fi',
+    'launchctl bootout "$DOMAIN" "$AGENT" >/dev/null 2>&1 || true',
+    'launchctl bootstrap "$DOMAIN" "$AGENT"',
+    'for _ in $(seq 1 20); do curl -s -o /dev/null http://localhost:11434/api/tags && break; sleep 1; done',
     `echo "3/3. ${model} 모델 다운로드 중 (최초 1회, 약 1.6GB)..."`,
     `ollama pull "${model}"`,
     'echo ""',
-    'echo "[완료] 준비가 끝났습니다! JobSift 설정 화면에서 \\"상태 다시 확인\\"을 눌러 주세요."',
+    'echo "[완료] 준비가 끝났습니다! JobSift 설정 화면에서 \\"다시 확인\\"을 눌러 주세요."',
+    'echo "이제 Mac에 로그인할 때마다 Ollama가 자동으로 켜집니다. 이 창은 닫아도 됩니다."',
+    'echo "자동 실행을 멈추려면: launchctl bootout $DOMAIN \\"$AGENT\\" && rm \\"$AGENT\\""',
     'read -r -p "엔터를 누르면 창이 닫힙니다..."',
   ]
   return {
