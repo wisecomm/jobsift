@@ -216,8 +216,6 @@ async function collectNow(options?: {
 
 async function commitSettings(prev: SettingsSnapshot, next: SettingsSnapshot): Promise<SettingsResult> {
   const changed = settingsChanged(prev, next)
-  await chrome.storage.local.set({ [CRITERIA_KEY]: next.criteria })
-  await storeAiSettings(chrome.storage.local, next.ai)
   if (!changed) return { changed, removed: 0, queued: 0 }
   const siteSettings = await loadSiteSettings(chrome.storage.local, adapterIds)
   const { removed, queued } = await applyCriteriaChange(
