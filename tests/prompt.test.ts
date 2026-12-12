@@ -22,6 +22,17 @@ describe('buildInstruction', () => {
     expect(text).toContain('계약직')
   })
 
+  it('joins the description and the extra notes into one text', () => {
+    const text = buildInstruction(criteria({ description: ' Java 백엔드 개발을 해 왔습니다. ', extra: ' 운영·유지보수를 우선 원합니다. ' }))
+    expect(text).toBe('Java 백엔드 개발을 해 왔습니다.\n운영·유지보수를 우선 원합니다.')
+  })
+
+  it('uses the extra notes alone instead of the rule fields', () => {
+    const text = buildInstruction(criteria({ description: ' ', extra: '운영·유지보수를 원합니다.', keywords: ['회계'] }))
+    expect(text).toContain('운영·유지보수를 원합니다.')
+    expect(text).not.toContain('회계')
+  })
+
   it('still says something when nothing is set', () => {
     expect(buildInstruction(criteria({ keywords: [] })).length).toBeGreaterThan(0)
   })

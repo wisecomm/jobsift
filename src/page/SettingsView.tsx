@@ -20,6 +20,7 @@ export function SettingsView({ criteria, ai, onSave, resumeApi }: Props) {
   const [locations, setLocations] = useState(fromList(criteria.locations))
   const [career, setCareer] = useState<CareerFilter>(criteria.career)
   const [employmentTypes, setEmploymentTypes] = useState<EmploymentType[]>(criteria.employmentTypes)
+  const [extra, setExtra] = useState(criteria.extra)
   const [description, setDescription] = useState(criteria.description)
   const [pending, setPending] = useState(false)
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null)
@@ -29,6 +30,7 @@ export function SettingsView({ criteria, ai, onSave, resumeApi }: Props) {
     setLocations(fromList(criteria.locations))
     setCareer(criteria.career)
     setEmploymentTypes(criteria.employmentTypes)
+    setExtra(criteria.extra)
     setDescription(criteria.description)
   }, [criteria])
 
@@ -49,7 +51,7 @@ export function SettingsView({ criteria, ai, onSave, resumeApi }: Props) {
     setEmploymentTypes((prev) => (prev.includes(type) ? prev.filter((item) => item !== type) : [...prev, type]))
 
   const save = () =>
-    run(() => onSave({ keywords: toList(keywords), locations: toList(locations), career, employmentTypes, description }))
+    run(() => onSave({ keywords: toList(keywords), locations: toList(locations), career, employmentTypes, extra, description }))
 
   function applyResume(fields: Partial<ResumeCriteria>) {
     if (fields.keywords) setKeywords(fromList(fields.keywords))
@@ -113,8 +115,16 @@ export function SettingsView({ criteria, ai, onSave, resumeApi }: Props) {
       <div className="description">
         <label>
           내가 원하는 일
-          <textarea rows={7} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="어떤 일을 하고 싶은지, 어떤 일은 피하고 싶은지 편하게 적어 주세요." />
-          <small>AI 채점이 켜져 있으면 이 글을 기준으로 공고가 나와 맞는지 점수를 매깁니다. AI 채점이 꺼져 있으면 쓰이지 않습니다.</small>
+          <textarea rows={5} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="어떤 일을 하고 싶은지, 어떤 일은 피하고 싶은지 편하게 적어 주세요. 이력서 분석하기로 채울 수 있습니다." />
+          <small>AI 채점은 이 글과 아래 추가 내용을 함께 보고 공고가 나와 맞는지 점수를 매깁니다.</small>
+        </label>
+      </div>
+
+      <div className="description">
+        <label>
+          추가 내용
+          <textarea rows={4} value={extra} onChange={(e) => setExtra(e.target.value)} placeholder="위 내용에 더해 바라는 점을 적어 주세요. 예: 운영·유지보수처럼 부담이 적은 일을 우선 원합니다." />
+          <small>위 글에 이어 붙여 함께 채점합니다. 이력서 분석은 이 칸을 바꾸지 않습니다.</small>
         </label>
       </div>
 

@@ -148,6 +148,12 @@ describe('settingsChanged', () => {
     ).toBe(true)
   })
 
+  it('notices an extra-notes change while AI is on, and ignores it while AI is off', () => {
+    expect(settingsChanged(base, { ...base, criteria: criteria({ description: '전산', extra: 'Java 개발' }) })).toBe(true)
+    const off = { criteria: criteria({ description: '전산' }), ai: ai({ provider: 'gemini', apiKey: '' }) }
+    expect(settingsChanged(off, { ...off, criteria: criteria({ description: '전산', extra: 'Java 개발' }) })).toBe(false)
+  })
+
   it('ignores those three while AI is off, since they change nothing', () => {
     const off = { criteria: criteria({ description: '전산' }), ai: ai({ provider: 'gemini', apiKey: '' }) }
     expect(settingsChanged(off, { criteria: criteria({ description: '회계' }), ai: ai({ provider: 'gemini', apiKey: '', minScore: 10, model: 'z' }) })).toBe(false)

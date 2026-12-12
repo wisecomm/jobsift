@@ -19,7 +19,7 @@ if (!adapter) {
 }
 const result = await collect(
   adapter,
-  { keywords: [keyword], locations: [], career: 'any', employmentTypes: [], description: '' },
+  { keywords: [keyword], locations: [], career: 'any', employmentTypes: [], description: '', extra: '' },
   {
     fetchHtml: async (url) => {
       console.error(`GET ${url}`)

@@ -59,4 +59,13 @@ describe('resume analysis log', () => {
     expect(await deleteResumeLog(area)).toEqual([])
     expect(await loadResumeLog(area)).toEqual([])
   })
+
+  it('reads entries a short-lived build saved under experience', async () => {
+    const area = memoryArea()
+    const { criteria: c, ...rest } = analysis('old.pdf')
+    const { description, ...withoutDescription } = c
+    await area.set({ resumeLog: [{ id: 'x', ...rest, criteria: { ...withoutDescription, experience: description } }] })
+    const [entry] = await loadResumeLog(area)
+    expect(entry?.criteria.description).toBe(description)
+  })
 })

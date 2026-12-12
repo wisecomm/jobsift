@@ -15,6 +15,7 @@ export function criteria(overrides: Partial<SearchCriteria> = {}): SearchCriteri
     career: 'any',
     employmentTypes: [],
     description: '',
+    extra: '',
     ...overrides,
   }
 }

@@ -7,7 +7,10 @@ export interface SearchCriteria {
   locations: string[]
   career: CareerFilter
   employmentTypes: EmploymentType[]
+  /** What the user wants to do. Resume analysis fills it with what they can do; they edit it from there. */
   description: string
+  /** Anything the user adds on top of the description, in their own words. */
+  extra: string
 }
 
 export type Career =

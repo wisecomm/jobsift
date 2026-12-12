@@ -180,7 +180,7 @@ export interface SettingsSnapshot {
 
 /**
  * A rule change, an AI mode switch, or, with AI on, a change to what the score depends on.
- * With AI off the description, model and minimum score affect nothing, so editing them must not force a re-collect.
+ * With AI off the description, extra, model and minimum score affect nothing, so editing them must not force a re-collect.
  */
 export function settingsChanged(before: SettingsSnapshot, after: SettingsSnapshot): boolean {
   if (criteriaChanged(before.criteria, after.criteria)) return true
@@ -189,6 +189,7 @@ export function settingsChanged(before: SettingsSnapshot, after: SettingsSnapsho
   const provider = resolvedProvider(after.ai)
   return (
     before.criteria.description.trim() !== after.criteria.description.trim() ||
+    before.criteria.extra.trim() !== after.criteria.extra.trim() ||
     before.ai.minScore !== after.ai.minScore ||
     resolvedProvider(before.ai) !== provider ||
     before.ai.model !== after.ai.model ||

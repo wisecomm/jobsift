@@ -77,7 +77,7 @@ export function AiView({ ai, aiUsage, onSave, onCheckKey, onDeleteKey, onClearAi
     const label = provider === 'exaone' ? 'EXAONE' : 'Gemini'
     const isDefault = provider === ai.provider
     const confirmText = isDefault
-      ? `저장된 ${label} API 키를 지웁니다. AI 채점이 꺼지고 키워드 규칙만 쓰게 됩니다. 계속할까요?`
+      ? `저장된 ${label} API 키를 지웁니다. 키가 없으면 AI 채점을 할 수 없어 수집도 할 수 없습니다. 계속할까요?`
       : `저장된 ${label} API 키를 지웁니다. 계속할까요?`
     return window.confirm(confirmText)
       ? run(async () => {
@@ -105,7 +105,7 @@ export function AiView({ ai, aiUsage, onSave, onCheckKey, onDeleteKey, onClearAi
           {ai.hasKey ? (
             <span className="ok">기본 사용: {AI_PROVIDER_LABELS[ai.provider]} · AI 채점 켜짐</span>
           ) : (
-            <span className="hint">{AI_PROVIDER_LABELS[ai.provider]} 키가 없으면 키워드 규칙만 사용합니다.</span>
+            <span className="hint">{AI_PROVIDER_LABELS[ai.provider]} 키가 없으면 수집할 수 없습니다.</span>
           )}
           <small>
             {' '}

@@ -17,10 +17,10 @@ const CAREER_TEXT: Record<CareerFilter, string> = {
   experienced: '경력',
 }
 
-/** The user's own words when they wrote any, otherwise a description rebuilt from the rule fields. */
+/** The user's own words, both boxes joined as one text, otherwise a description rebuilt from the rule fields. */
 export function buildInstruction(criteria: SearchCriteria): string {
-  const description = criteria.description.trim()
-  if (description !== '') return description
+  const written = [criteria.description.trim(), criteria.extra.trim()].filter(Boolean).join('\n')
+  if (written !== '') return written
   const lines: string[] = []
   if (criteria.keywords.length > 0) lines.push(`관심 있는 분야 키워드: ${criteria.keywords.join(', ')}`)
   if (criteria.career !== 'any') lines.push(`희망 경력: ${CAREER_TEXT[criteria.career]}`)

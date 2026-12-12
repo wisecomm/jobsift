@@ -33,6 +33,7 @@ describe('employment utilities', () => {
   it('defaults missing employmentTypes in stored criteria and detects changes', () => {
     const legacy = parseCriteria({ keywords: ['전산'], locations: ['서울'], career: 'any', description: '' })
     expect(legacy.employmentTypes).toEqual([])
+    expect(legacy.extra).toBe('')
     expect(criteriaChanged(criteria({ employmentTypes: ['regular'] }), criteria({ employmentTypes: ['contract'] }))).toBe(true)
     expect(criteriaChanged(criteria({ employmentTypes: ['regular', 'contract'] }), criteria({ employmentTypes: ['contract', 'regular'] }))).toBe(false)
   })

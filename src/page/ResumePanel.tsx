@@ -252,7 +252,7 @@ function ApplyDialog({
       )}
       {row('description', current.description, <textarea rows={4} value={description} onChange={(e) => setDescription(e.target.value)} />)}
       <div className="apply-foot">
-        <small>선호 지역은 바꾸지 않습니다. 적용한 뒤 저장을 눌러야 반영됩니다.</small>
+        <small>선호 지역과 추가 내용은 바꾸지 않습니다. 적용한 뒤 저장을 눌러야 반영됩니다.</small>
         <div className="form-actions">
           <button type="button" onClick={() => ref.current?.close()}>
             닫기

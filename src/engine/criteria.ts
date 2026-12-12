@@ -7,6 +7,7 @@ export const DEFAULT_CRITERIA: SearchCriteria = {
   career: 'any',
   employmentTypes: [],
   description: '',
+  extra: '',
 }
 
 const employmentTypeSchema: z.ZodType<EmploymentType> = z.enum([
@@ -25,6 +26,7 @@ const criteriaSchema = z.object({
   career: z.enum(['any', 'new', 'experienced']),
   employmentTypes: z.array(employmentTypeSchema).default([]),
   description: z.string(),
+  extra: z.string().default(''),
 })
 
 /** Storage is a trust boundary: anything unreadable falls back to the defaults. */
@@ -46,7 +48,7 @@ export function normalizeCriteria(criteria: SearchCriteria): SearchCriteria {
 
 const asSet = (items: readonly string[]) => [...items].sort().join('\n')
 
-/** Rule fields only. The description, model and score threshold count through `settingsChanged`, and only when AI is on. */
+/** Rule fields only. The description, extra, model and score threshold count through `settingsChanged`, and only when AI is on. */
 export function criteriaChanged(before: SearchCriteria, after: SearchCriteria): boolean {
   const a = normalizeCriteria(before)
   const b = normalizeCriteria(after)

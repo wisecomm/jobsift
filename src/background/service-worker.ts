@@ -390,7 +390,7 @@ async function handle(request: Request, onProgress?: (text: string) => void, onC
         onProgress?.('AI 채점 준비 중…')
         const [criteria, ai, store] = await Promise.all([readCriteria(), loadAiSettings(chrome.storage.local), storePromise])
         const deps = await scoringDeps(criteria, { signal, onProgress, onBatchCommitted: onCommitted })
-        if (!deps) return { scored: 0, kept: 0, lowScore: 0, pendingLeft: (await store.listPending()).length, error: 'AI 채점이 꺼져 있습니다. 조건 설정에서 로컬 AI 또는 API 키를 설정해 주세요.' }
+        if (!deps) return { scored: 0, kept: 0, lowScore: 0, pendingLeft: (await store.listPending()).length, error: 'AI 채점이 설정되지 않았습니다. AI 설정 탭에서 로컬 AI 또는 API 키를 설정해 주세요.' }
         const pass = await scorePending(store, deps)
         await addSiteRunUsage(chrome.storage.local, pass.usageBySite)
         return toScoringSummary(pass, resolvedProvider(ai))

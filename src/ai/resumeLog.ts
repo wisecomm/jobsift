@@ -26,12 +26,16 @@ const entrySchema = z.object({
   analyzedAt: z.string(),
   provider: z.enum(['local', 'gemini', 'exaone']),
   model: z.string(),
-  criteria: z.object({
-    keywords: z.array(z.string()),
-    career: z.enum(['any', 'new', 'experienced']),
-    employmentTypes: z.array(z.enum(['regular', 'contract', 'intern', 'dispatch', 'freelance', 'partTime', 'other'])),
-    description: z.string(),
-  }),
+  criteria: z.preprocess(
+    // A short-lived build kept the resume summary under `experience`.
+    (v) => (v !== null && typeof v === 'object' && !('description' in v) && 'experience' in v ? { ...v, description: v.experience } : v),
+    z.object({
+      keywords: z.array(z.string()),
+      career: z.enum(['any', 'new', 'experienced']),
+      employmentTypes: z.array(z.enum(['regular', 'contract', 'intern', 'dispatch', 'freelance', 'partTime', 'other'])),
+      description: z.string(),
+    }),
+  ),
   truncated: z.boolean(),
   appliedAt: z.string().optional(),
 })
