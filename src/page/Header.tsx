@@ -1,11 +1,13 @@
 import type { AiSettingsView, CollectionReport, ScoringSummary } from '../shared/types'
 import { DEFAULT_BATCH_HOURS, MAX_BATCH_HOURS, formatClockTime } from './batchSchedule'
-import { NO_AI_COLLECT_WARNING, NO_AI_RESET_COLLECT_CONFIRM, headerAiLabel, reportLines, reportNotices, scoringLine } from './format'
+import { NO_AI_COLLECT_WARNING, headerAiLabel, reportLines, reportNotices, scoringLine } from './format'
 import { siteName } from './sites'
 
 interface Props {
   busy: boolean
   canCollect: boolean
+  /** AI scoring is not set up, so collecting is refused. */
+  aiMissing?: boolean
   ai?: AiSettingsView | null
   progress?: string | null
   report: CollectionReport | null
@@ -28,6 +30,7 @@ interface Props {
 export function Header({
   busy,
   canCollect,
+  aiMissing,
   ai,
   progress,
   report,
@@ -64,13 +67,7 @@ export function Header({
           </button>
           <button
             type="button"
-            onClick={() =>
-              window.confirm(
-                ai && !ai.hasKey
-                  ? NO_AI_RESET_COLLECT_CONFIRM
-                  : '저장된 공고를 모두 지우고 처음부터 다시 수집합니다. 계속할까요?',
-              ) && onResetCollect()
-            }
+            onClick={() => window.confirm('저장된 공고를 모두 지우고 처음부터 다시 수집합니다. 계속할까요?') && onResetCollect()}
             disabled={busy || !canCollect}
           >
             초기화(수집)
@@ -123,7 +120,18 @@ export function Header({
             {progress}
           </span>
         )}
-        {!canCollect && <span className="hint">조건 설정에서 키워드를 저장하면 수집할 수 있습니다.</span>}
+        {aiMissing ? (
+          <span role="alert" className="warn ai-required">
+            AI 채점이 설정되지 않아 수집할 수 없습니다.
+            {onOpenAiSettings && (
+              <button type="button" onClick={onOpenAiSettings}>
+                AI 설정으로 가기
+              </button>
+            )}
+          </span>
+        ) : (
+          !canCollect && <span className="hint">조건 설정에서 키워드를 저장하면 수집할 수 있습니다.</span>
+        )}
       </div>
       {showSummary && (
         <div className="summary">

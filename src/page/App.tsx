@@ -5,7 +5,6 @@ import type { SiteSettingsView } from '../shared/messages'
 import type { AiSettingsView, AiUsageRecord, CollectionReport, PostingKey, PostingPatch, ScoringSummary, SearchCriteria, StoredPosting } from '../shared/types'
 import { send, updatePosting } from './api'
 import { DEFAULT_BATCH_HOURS, clampBatchHours, nextBatchRunAt, shouldTriggerBatch } from './batchSchedule'
-import { NO_AI_COLLECT_CONFIRM } from './format'
 import { AiView } from './AiView'
 import { Header } from './Header'
 import type { ResumeApi } from './ResumePanel'
@@ -135,8 +134,6 @@ export function App() {
     }
   }
 
-  const confirmWithoutAi = () => !ai || ai.hasKey || window.confirm(NO_AI_COLLECT_CONFIRM)
-
   const runCollectAll = () =>
     work(async () => {
       const result = await send({ type: 'collect' }, setProgress, syncLive)
@@ -144,28 +141,21 @@ export function App() {
       setScoring(result.scoring)
     })
 
-  const collectNow = () => {
-    if (!confirmWithoutAi()) return Promise.resolve()
-    return runCollectAll()
-  }
+  const collectNow = () => runCollectAll()
 
-  const collectSite = (site: string) => {
-    if (!confirmWithoutAi()) return Promise.resolve()
-    return work(async () => {
+  const collectSite = (site: string) =>
+    work(async () => {
       const result = await send({ type: 'collect', site }, setProgress, syncLive)
       setReport(result)
       setScoring(result.scoring)
     })
-  }
 
-  const continueCollect = (site: string, keyword?: string) => {
-    if (!confirmWithoutAi()) return Promise.resolve()
-    return work(async () => {
+  const continueCollect = (site: string, keyword?: string) =>
+    work(async () => {
       const result = await send({ type: 'collect', site, keyword, continueFromCap: true }, setProgress, syncLive)
       setReport(result)
       setScoring(result.scoring)
     })
-  }
 
   async function persistSiteSettings(next: NonNullable<typeof sites>['settings']) {
     if (!sites) return
@@ -289,6 +279,9 @@ export function App() {
   const hasCriteria =
     (criteria?.keywords.length ?? 0) > 0 ||
     (sites?.settings.enabledSites.some((id) => (sites.settings.keywordsBySite?.[id]?.length ?? 0) > 0) ?? false)
+  // Collecting needs AI scoring; the worker refuses it too, this only keeps the buttons honest.
+  const aiMissing = ai !== null && !ai.hasKey
+  const canCollect = hasCriteria && !aiMissing
   const collectNowRef = useRef(runCollectAll)
   collectNowRef.current = runCollectAll
   const wasBusyRef = useRef(false)
@@ -319,9 +312,9 @@ export function App() {
   }, [busy, batchEnabled, batchHours])
 
   useEffect(() => {
-    if (!batchEnabled || !hasCriteria || busy) return
+    if (!batchEnabled || !canCollect || busy) return
     const check = () => {
-      if (shouldTriggerBatch({ enabled: batchEnabled, busy, canCollect: hasCriteria, nowMs: Date.now(), nextRunAt: nextBatchAt })) {
+      if (shouldTriggerBatch({ enabled: batchEnabled, busy, canCollect, nowMs: Date.now(), nextRunAt: nextBatchAt })) {
         setNextBatchAt(nextBatchRunAt(Date.now(), batchHours))
         void collectNowRef.current()
       }
@@ -332,13 +325,14 @@ export function App() {
       window.clearInterval(id)
       document.removeEventListener('visibilitychange', check)
     }
-  }, [batchEnabled, batchHours, busy, hasCriteria, nextBatchAt])
+  }, [batchEnabled, batchHours, busy, canCollect, nextBatchAt])
 
   return (
     <div className="app">
       <Header
         busy={busy}
-        canCollect={hasCriteria}
+        canCollect={canCollect}
+        aiMissing={aiMissing}
         ai={ai}
         progress={progress}
         report={report}
@@ -389,7 +383,7 @@ export function App() {
               <SitesView
                 state={sites}
                 busy={busy}
-                canCollect={hasCriteria}
+                canCollect={canCollect}
                 onToggle={toggleSiteOn}
                 onMove={moveSiteOrder}
                 onUpdateMaxItems={updateSiteMaxItems}

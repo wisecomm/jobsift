@@ -1,6 +1,7 @@
 import { adapterIds, adapters } from '../adapter/registry'
 import { BATCH_SIZE, EXAONE_REQUEST_GAP_MS, LOCAL_BATCH_SIZE, LOCAL_REQUEST_GAP_MS, REQUEST_GAP_MS } from '../ai/constants'
 import { probeLocalServer, pullOllamaModel } from '../ai/localSetup'
+import { aiBlockReason } from '../ai/readiness'
 import { extractResumeCriteria } from '../ai/resume'
 import { addResumeLog, deleteResumeLog, loadResumeLog, markResumeApplied } from '../ai/resumeLog'
 import { formatAiError } from '../ai/parseScores'
@@ -216,6 +217,14 @@ async function collectNow(options?: {
   return report
 }
 
+/** Throws the reason collecting cannot start, so no site is fetched and no stored posting is touched without AI. */
+async function requireAi(): Promise<void> {
+  const reason = await aiBlockReason(await loadAiSettings(chrome.storage.local), (endpoint, model) =>
+    probeLocalServer(endpoint, model, { fetch: (url, init) => fetch(url, init) }),
+  )
+  if (reason) throw new Error(reason)
+}
+
 async function commitSettings(prev: SettingsSnapshot, next: SettingsSnapshot): Promise<SettingsResult> {
   const changed = settingsChanged(prev, next)
   if (!changed) return { changed, removed: 0, queued: 0 }
@@ -363,6 +372,7 @@ async function handle(request: Request, onProgress?: (text: string) => void, onC
       return settings
     }
     case 'collect':
+      await requireAi()
       return exclusive(
         (signal) =>
           collectNow({
@@ -398,6 +408,7 @@ async function handle(request: Request, onProgress?: (text: string) => void, onC
       // Not queued behind a collection: the store transaction already makes each update atomic, and the UI must stay responsive.
       return (await storePromise).updatePosting(request.key, request.patch, new Date())
     case 'resetCollect':
+      await requireAi()
       activeAbort?.abort()
       return exclusive(async (signal) => {
         // Cancelled while queued: leave the stored postings alone and skip a collection that would only report every keyword as stopped.

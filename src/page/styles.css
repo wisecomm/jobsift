@@ -1522,3 +1522,15 @@ textarea {
   padding-top: 12px;
   border-top: 1px solid var(--border);
 }
+
+.ai-required {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.ai-required button {
+  font-size: 12px;
+  padding: 3px 10px;
+}
