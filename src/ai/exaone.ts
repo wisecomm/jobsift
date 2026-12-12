@@ -13,7 +13,7 @@ import {
   type FetchLike,
 } from './parseScores'
 import { buildPrompt, SYSTEM_INSTRUCTION } from './prompt'
-import type { ScoreItem, ScoreResult } from './types'
+import type { ScoreItem, ScoreResult, TextRequest, TextResult } from './types'
 import { addTokenUsage } from './usage'
 
 const EXAONE_JSON_SUFFIX =
@@ -111,14 +111,13 @@ function sleepAbortable(ms: number, signal?: AbortSignal): Promise<void> {
   })
 }
 
-/** The only module that knows EXAONE's OpenAI-compatible Chat Completions request and response shape. */
-export async function scoreExaoneBatch(
+/** The only module that knows EXAONE's OpenAI-compatible Chat Completions request and response shape. Retries a busy 429 only. */
+export async function completeExaone(
   settings: AiSettings,
-  instruction: string,
-  items: readonly ScoreItem[],
+  { system, user }: TextRequest,
   { fetch, signal }: { fetch: FetchLike; signal?: AbortSignal },
-): Promise<ScoreResult> {
-  const send = (chunk: readonly ScoreItem[]) =>
+): Promise<TextResult> {
+  const send = () =>
     fetch(EXAONE_ENDPOINT, {
       method: 'POST',
       credentials: 'omit',
@@ -130,8 +129,8 @@ export async function scoreExaoneBatch(
       body: JSON.stringify({
         model: settings.model,
         messages: [
-          { role: 'system', content: `${SYSTEM_INSTRUCTION}${EXAONE_JSON_SUFFIX}` },
-          { role: 'user', content: buildPrompt(instruction, chunk) },
+          { role: 'system', content: system },
+          { role: 'user', content: user },
         ],
         max_tokens: MAX_OUTPUT_TOKENS,
         temperature: 1.0,
@@ -141,35 +140,48 @@ export async function scoreExaoneBatch(
       }),
     })
 
-  const sendOnce = async (chunk: readonly ScoreItem[]): Promise<ScoreResult> => {
-    let response: Response
-    try {
-      response = await send(chunk)
-      for (let attempt = 0; response.status === 429; attempt++) {
-        const waitMs = retryWaitMs(response, attempt)
-        if (waitMs === null || signal?.aborted) break
-        await sleepAbortable(waitMs, signal)
-        if (signal?.aborted) break
-        response = await send(chunk)
-      }
-    } catch (error) {
-      return errResult(networkError(error))
+  let response: Response
+  try {
+    response = await send()
+    for (let attempt = 0; response.status === 429; attempt++) {
+      const waitMs = retryWaitMs(response, attempt)
+      if (waitMs === null || signal?.aborted) break
+      await sleepAbortable(waitMs, signal)
+      if (signal?.aborted) break
+      response = await send()
     }
-    if (!response.ok) return errResult(await classifyHttpError(response, settings))
+  } catch (error) {
+    return errResult(networkError(error))
+  }
+  if (!response.ok) return errResult(await classifyHttpError(response, settings))
 
-    const parsedBody = await readJsonBody(response, settings.apiKey)
-    if (parsedBody.kind === 'error') return parsedBody
-    const envelope = chatEnvelopeSchema.safeParse(parsedBody.body)
-    if (!envelope.success) return badResponseResult('응답 형식을 알아볼 수 없습니다')
-    if (envelope.data.error?.message) {
-      return badResponseResult(`모델이 응답에 실패했습니다 (${errorDetail(envelope.data.error.message, settings.apiKey)})`)
-    }
-    const firstChoice = envelope.data.choices?.[0]
-    if (!firstChoice) return badResponseResult('응답에 choices가 없습니다')
-    if (firstChoice.finish_reason === 'length') return errResult({ kind: 'incomplete', status: 'length' })
-    const text = firstChoice.message?.content ?? ''
-    const usage = envelope.data.usage ? toTokenUsage(envelope.data.usage) : undefined
-    return validateScoresText(text, chunk, usage)
+  const parsedBody = await readJsonBody(response, settings.apiKey)
+  if (parsedBody.kind === 'error') return parsedBody
+  const envelope = chatEnvelopeSchema.safeParse(parsedBody.body)
+  if (!envelope.success) return badResponseResult('응답 형식을 알아볼 수 없습니다')
+  if (envelope.data.error?.message) {
+    return badResponseResult(`모델이 응답에 실패했습니다 (${errorDetail(envelope.data.error.message, settings.apiKey)})`)
+  }
+  const firstChoice = envelope.data.choices?.[0]
+  if (!firstChoice) return badResponseResult('응답에 choices가 없습니다')
+  if (firstChoice.finish_reason === 'length') return errResult({ kind: 'incomplete', status: 'length' })
+  const text = firstChoice.message?.content ?? ''
+  return envelope.data.usage ? { kind: 'ok', text, usage: toTokenUsage(envelope.data.usage) } : { kind: 'ok', text }
+}
+
+export async function scoreExaoneBatch(
+  settings: AiSettings,
+  instruction: string,
+  items: readonly ScoreItem[],
+  { fetch, signal }: { fetch: FetchLike; signal?: AbortSignal },
+): Promise<ScoreResult> {
+  const sendOnce = async (chunk: readonly ScoreItem[]): Promise<ScoreResult> => {
+    const result = await completeExaone(
+      settings,
+      { system: `${SYSTEM_INSTRUCTION}${EXAONE_JSON_SUFFIX}`, user: buildPrompt(instruction, chunk) },
+      { fetch, signal },
+    )
+    return result.kind === 'ok' ? validateScoresText(result.text, chunk, result.usage) : result
   }
 
   const first = await sendOnce(items)

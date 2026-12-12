@@ -1,6 +1,8 @@
 import { adapterIds, adapters } from '../adapter/registry'
 import { BATCH_SIZE, EXAONE_REQUEST_GAP_MS, LOCAL_BATCH_SIZE, LOCAL_REQUEST_GAP_MS, REQUEST_GAP_MS } from '../ai/constants'
 import { probeLocalServer, pullOllamaModel } from '../ai/localSetup'
+import { extractResumeCriteria } from '../ai/resume'
+import { addResumeLog, deleteResumeLog, loadResumeLog, markResumeApplied } from '../ai/resumeLog'
 import { formatAiError } from '../ai/parseScores'
 import { checkProviderKey, scoreWithProvider } from '../ai/provider'
 import { createPacer } from '../ai/pacer'
@@ -302,6 +304,32 @@ async function handle(request: Request, onProgress?: (text: string) => void, onC
         stop()
       }
     }
+    case 'extractResume': {
+      const ai = await loadAiSettings(chrome.storage.local)
+      const provider = resolvedProvider(ai)
+      if (!aiEnabled(ai)) {
+        return { ok: false, message: 'AI가 연결되어 있지 않습니다. AI 설정 탭에서 로컬 AI를 연결하거나 API 키를 저장해 주세요.' }
+      }
+      const result = await extractResumeCriteria(ai, request.text, { fetch: (url, init) => fetch(url, init) })
+      if (result.kind === 'error') return { ok: false, message: formatAiError(result.error, provider) }
+      const now = new Date()
+      if (result.usage) await recordAiUsage(chrome.storage.local, ai.model, 0, result.usage, now)
+      const entry = await addResumeLog(chrome.storage.local, {
+        fileName: request.fileName,
+        analyzedAt: now.toISOString(),
+        provider,
+        model: ai.model,
+        criteria: result.criteria,
+        truncated: result.truncated,
+      })
+      return { ok: true, entry }
+    }
+    case 'listResumeLog':
+      return loadResumeLog(chrome.storage.local)
+    case 'deleteResumeLog':
+      return deleteResumeLog(chrome.storage.local, request.id)
+    case 'markResumeApplied':
+      return markResumeApplied(chrome.storage.local, request.id, new Date())
     case 'getSiteSettings': {
       const [settings, runs, criteria, store] = await Promise.all([
         loadSiteSettings(chrome.storage.local, adapterIds),

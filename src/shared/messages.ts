@@ -1,3 +1,4 @@
+import type { ResumeLogEntry } from '../ai/resumeLog'
 import type { AiInput } from '../ai/settings'
 import type {
   AiProvider,
@@ -20,7 +21,6 @@ export type Request =
   | { type: 'getAiSettings' }
   | { type: 'getAiUsage' }
   | { type: 'clearAiUsage' }
-  /** An empty `ai.apiKey` keeps the saved key. */
   /** The criteria and AI tabs save on their own; an omitted part keeps its saved value. */
   | { type: 'saveSettings'; criteria?: SearchCriteria; ai?: AiInput }
   | { type: 'deleteAiKey'; provider?: AiProvider }
@@ -28,6 +28,12 @@ export type Request =
   | { type: 'checkAiKey'; provider?: AiProvider; apiKey: string; model: string; localEndpoint?: string }
   | { type: 'probeLocalAi'; localEndpoint?: string; model: string }
   | { type: 'pullLocalModel'; localEndpoint?: string; model: string }
+  /** Asks the saved AI provider to read a resume's text into criteria and logs the result (never the text). */
+  | { type: 'extractResume'; text: string; fileName: string }
+  | { type: 'listResumeLog' }
+  /** Without `id`, clears the whole log. */
+  | { type: 'deleteResumeLog'; id?: string }
+  | { type: 'markResumeApplied'; id: string }
   | { type: 'getSiteSettings' }
   /** Refused when it would leave no site on. */
   | {
@@ -72,6 +78,10 @@ export interface ResponseData {
   checkAiKey: { ok: true } | { ok: false; message: string }
   probeLocalAi: LocalSetupState
   pullLocalModel: { ok: true } | { ok: false; message: string }
+  extractResume: { ok: true; entry: ResumeLogEntry } | { ok: false; message: string }
+  listResumeLog: ResumeLogEntry[]
+  deleteResumeLog: ResumeLogEntry[]
+  markResumeApplied: ResumeLogEntry[]
   getSiteSettings: SiteSettingsView
   saveSiteSettings: SiteSettings
   collect: CollectionReport

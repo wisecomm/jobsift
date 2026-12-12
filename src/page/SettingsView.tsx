@@ -1,17 +1,21 @@
 import { useEffect, useState } from 'react'
+import type { ResumeCriteria } from '../ai/resume'
 import { EMPLOYMENT_TYPE_OPTIONS } from '../shared/employment'
-import type { CareerFilter, EmploymentType, SearchCriteria } from '../shared/types'
+import type { AiSettingsView, CareerFilter, EmploymentType, SearchCriteria } from '../shared/types'
+import { ResumePanel, type ResumeApi } from './ResumePanel'
 
 interface Props {
   criteria: SearchCriteria
+  ai: AiSettingsView
   /** Resolves with the user-facing result message, or throws a Korean error message. */
   onSave: (criteria: SearchCriteria) => Promise<string>
+  resumeApi: ResumeApi
 }
 
 const toList = (text: string) => text.split(',').map((item) => item.trim()).filter(Boolean)
 const fromList = (items: string[]) => items.join(', ')
 
-export function SettingsView({ criteria, onSave }: Props) {
+export function SettingsView({ criteria, ai, onSave, resumeApi }: Props) {
   const [keywords, setKeywords] = useState(fromList(criteria.keywords))
   const [locations, setLocations] = useState(fromList(criteria.locations))
   const [career, setCareer] = useState<CareerFilter>(criteria.career)
@@ -47,7 +51,21 @@ export function SettingsView({ criteria, onSave }: Props) {
   const save = () =>
     run(() => onSave({ keywords: toList(keywords), locations: toList(locations), career, employmentTypes, description }))
 
+  function applyResume(fields: Partial<ResumeCriteria>) {
+    if (fields.keywords) setKeywords(fromList(fields.keywords))
+    if (fields.career) setCareer(fields.career)
+    if (fields.employmentTypes) setEmploymentTypes(fields.employmentTypes)
+    if (fields.description !== undefined) setDescription(fields.description)
+  }
+
   return (
+    <>
+    <ResumePanel
+      ai={ai}
+      current={{ keywords: toList(keywords), career, employmentTypes, description }}
+      api={resumeApi}
+      onApply={applyResume}
+    />
     <form
       className="settings"
       onSubmit={(e) => {
@@ -105,5 +123,6 @@ export function SettingsView({ criteria, onSave }: Props) {
       </div>
       {message && <p role={message.error ? 'alert' : 'status'} className={message.error ? 'warn' : 'ok'}>{message.text}</p>}
     </form>
+    </>
   )
 }

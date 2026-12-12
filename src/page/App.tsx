@@ -8,12 +8,24 @@ import { DEFAULT_BATCH_HOURS, clampBatchHours, nextBatchRunAt, shouldTriggerBatc
 import { NO_AI_COLLECT_CONFIRM } from './format'
 import { AiView } from './AiView'
 import { Header } from './Header'
+import type { ResumeApi } from './ResumePanel'
 import { PostingsView } from './PostingsView'
 import { SettingsView } from './SettingsView'
 import { SitesView } from './SitesView'
 import { SITES_TAB_LABEL } from './sites'
 
 type Tab = 'postings' | 'settings' | 'sites' | 'ai'
+
+const resumeApi: ResumeApi = {
+  async extract(text, fileName) {
+    const result = await send({ type: 'extractResume', text, fileName })
+    if (!result.ok) throw new Error(result.message)
+    return result.entry
+  },
+  list: () => send({ type: 'listResumeLog' }),
+  remove: (id) => send({ type: 'deleteResumeLog', ...(id !== undefined ? { id } : {}) }),
+  markApplied: (id) => send({ type: 'markResumeApplied', id }),
+}
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
@@ -371,7 +383,7 @@ export function App() {
               <PostingsView postings={postings} hasCriteria={hasCriteria} siteOrder={sites.settings.siteOrder} onUpdate={(k, p) => void patchPosting(k, p)} onOpenSettings={() => setTab('settings')} />
             </div>
             <div hidden={tab !== 'settings'}>
-              <SettingsView criteria={criteria} onSave={saveCriteria} />
+              <SettingsView criteria={criteria} ai={ai} onSave={saveCriteria} resumeApi={resumeApi} />
             </div>
             <div hidden={tab !== 'sites'}>
               <SitesView

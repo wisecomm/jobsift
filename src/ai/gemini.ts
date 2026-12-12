@@ -14,7 +14,7 @@ import {
   type FetchLike,
 } from './parseScores'
 import { buildPrompt, SYSTEM_INSTRUCTION } from './prompt'
-import type { AiError, ScoreItem, ScoreResult } from './types'
+import type { AiError, ScoreItem, ScoreResult, TextRequest, TextResult } from './types'
 
 const RESPONSE_SCHEMA = {
   type: 'array',
@@ -59,7 +59,7 @@ const modelOutputSchema = z.object({
   content: z.array(z.object({ type: z.string(), text: z.string().optional() }).loose()).default([]),
 })
 
-function readScores(envelope: z.infer<typeof envelopeSchema>, items: readonly ScoreItem[], key: string): ScoreResult {
+function readText(envelope: z.infer<typeof envelopeSchema>, key: string): TextResult {
   if (envelope.status === 'failed') {
     const message = envelope.errors?.map((e) => e.message).filter(Boolean).join(' ') ?? ''
     return badResponseResult(message ? `모델이 응답에 실패했습니다 (${errorDetail(message, key)})` : '모델이 응답에 실패했습니다')
@@ -76,17 +76,15 @@ function readScores(envelope: z.infer<typeof envelopeSchema>, items: readonly Sc
     .map((part) => part.text ?? '')
     .join('')
 
-  const usage = envelope.usage ? toTokenUsage(envelope.usage) : undefined
-  return validateScoresText(text, items, usage)
+  return envelope.usage ? { kind: 'ok', text, usage: toTokenUsage(envelope.usage) } : { kind: 'ok', text }
 }
 
 /** The only module that knows Gemini's request and response shape. */
-export async function scoreBatch(
+export async function completeGemini(
   settings: AiSettings,
-  instruction: string,
-  items: readonly ScoreItem[],
+  { system, user, jsonSchema }: TextRequest,
   { fetch, signal }: { fetch: FetchLike; signal?: AbortSignal },
-): Promise<ScoreResult> {
+): Promise<TextResult> {
   let response: Response
   try {
     response = await fetch(GEMINI_ENDPOINT, {
@@ -100,11 +98,11 @@ export async function scoreBatch(
       },
       body: JSON.stringify({
         model: settings.model,
-        input: buildPrompt(instruction, items),
-        system_instruction: SYSTEM_INSTRUCTION,
+        input: user,
+        system_instruction: system,
         store: false,
         generation_config: { max_output_tokens: MAX_OUTPUT_TOKENS },
-        response_format: { type: 'text', mime_type: 'application/json', schema: RESPONSE_SCHEMA },
+        ...(jsonSchema ? { response_format: { type: 'text', mime_type: 'application/json', schema: jsonSchema } } : {}),
       }),
     })
   } catch (error) {
@@ -116,7 +114,17 @@ export async function scoreBatch(
   if (parsedBody.kind === 'error') return parsedBody
   const envelope = envelopeSchema.safeParse(parsedBody.body)
   if (!envelope.success) return badResponseResult('응답 형식을 알아볼 수 없습니다')
-  return readScores(envelope.data, items, settings.apiKey)
+  return readText(envelope.data, settings.apiKey)
+}
+
+export async function scoreBatch(
+  settings: AiSettings,
+  instruction: string,
+  items: readonly ScoreItem[],
+  deps: { fetch: FetchLike; signal?: AbortSignal },
+): Promise<ScoreResult> {
+  const result = await completeGemini(settings, { system: SYSTEM_INSTRUCTION, user: buildPrompt(instruction, items), jsonSchema: RESPONSE_SCHEMA }, deps)
+  return result.kind === 'ok' ? validateScoresText(result.text, items, result.usage) : result
 }
 
 /** One tiny request through the same path as real scoring, so a pass here means scoring will work. */

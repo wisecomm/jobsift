@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import type { AiProvider, AiSettings, TokenUsage } from '../shared/types'
 import { REQUEST_TIMEOUT_MS } from './constants'
-import type { AiError, PostingScore, ScoreItem, ScoreResult } from './types'
+import type { AiError, AiFailure, PostingScore, ScoreItem, ScoreResult } from './types'
 
 export type FetchLike = (url: string, init: RequestInit) => Promise<Response>
 
@@ -9,8 +9,8 @@ const scoresSchema = z.array(
   z.object({ index: z.number().int(), score: z.number().int().min(0).max(100), reason: z.string() }),
 )
 
-export const errResult = (error: AiError): ScoreResult => ({ kind: 'error', error })
-export const badResponseResult = (detail: string): ScoreResult => errResult({ kind: 'badResponse', detail })
+export const errResult = (error: AiError): AiFailure => ({ kind: 'error', error })
+export const badResponseResult = (detail: string): AiFailure => errResult({ kind: 'badResponse', detail })
 export const nonNegInt = (n: number | undefined): number =>
   typeof n === 'number' && Number.isFinite(n) && n > 0 ? Math.round(n) : 0
 

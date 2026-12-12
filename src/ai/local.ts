@@ -13,7 +13,7 @@ import {
   type FetchLike,
 } from './parseScores'
 import { buildPrompt, SYSTEM_INSTRUCTION } from './prompt'
-import type { ScoreItem, ScoreResult } from './types'
+import type { ScoreItem, ScoreResult, TextRequest, TextResult } from './types'
 import { addTokenUsage } from './usage'
 
 const LOCAL_JSON_SUFFIX =
@@ -72,56 +72,67 @@ export function isValidLocalEndpoint(raw?: string): boolean {
 }
 
 /** Calls a local OpenAI-compatible server (Ollama / LM Studio / llama.cpp) with no API key required. */
+export async function completeLocal(
+  settings: AiSettings,
+  { system, user }: TextRequest,
+  { fetch, signal }: { fetch: FetchLike; signal?: AbortSignal },
+): Promise<TextResult> {
+  const endpoint = normalizeLocalEndpoint(settings.localEndpoint)
+  if (!isValidLocalEndpoint(endpoint)) {
+    return errResult({ kind: 'badRequest', status: 400, detail: `올바른 로컬 서버 주소가 아닙니다 (${endpoint})` })
+  }
+  let response: Response
+  try {
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+    if (settings.apiKey.trim() !== '') headers.Authorization = `Bearer ${settings.apiKey.trim()}`
+    response = await fetch(endpoint, {
+      method: 'POST',
+      credentials: 'omit',
+      signal: signal ? AbortSignal.any([AbortSignal.timeout(REQUEST_TIMEOUT_MS), signal]) : AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      headers,
+      body: JSON.stringify({
+        model: settings.model,
+        messages: [
+          { role: 'system', content: system },
+          { role: 'user', content: user },
+        ],
+        temperature: 0,
+        max_tokens: LOCAL_MAX_OUTPUT_TOKENS,
+        stream: false,
+      }),
+    })
+  } catch (error) {
+    return errResult(networkError(error))
+  }
+  if (!response.ok) return errResult(await classifyHttpError(response, settings))
+
+  const parsedBody = await readJsonBody(response, settings.apiKey)
+  if (parsedBody.kind === 'error') return parsedBody
+  const envelope = chatEnvelopeSchema.safeParse(parsedBody.body)
+  if (!envelope.success) return badResponseResult('응답 형식을 알아볼 수 없습니다')
+  if (envelope.data.error?.message) {
+    return badResponseResult(`모델이 응답에 실패했습니다 (${errorDetail(envelope.data.error.message, settings.apiKey)})`)
+  }
+  const firstChoice = envelope.data.choices?.[0]
+  if (!firstChoice) return badResponseResult('응답에 choices가 없습니다')
+  if (firstChoice.finish_reason === 'length') return errResult({ kind: 'incomplete', status: 'length' })
+  const text = firstChoice.message?.content ?? ''
+  return envelope.data.usage ? { kind: 'ok', text, usage: toTokenUsage(envelope.data.usage) } : { kind: 'ok', text }
+}
+
 export async function scoreLocalBatch(
   settings: AiSettings,
   instruction: string,
   items: readonly ScoreItem[],
   { fetch, signal }: { fetch: FetchLike; signal?: AbortSignal },
 ): Promise<ScoreResult> {
-  const endpoint = normalizeLocalEndpoint(settings.localEndpoint)
-  if (!isValidLocalEndpoint(endpoint)) {
-    return errResult({ kind: 'badRequest', status: 400, detail: `올바른 로컬 서버 주소가 아닙니다 (${endpoint})` })
-  }
-
   const sendOnce = async (chunk: readonly ScoreItem[]): Promise<ScoreResult> => {
-    let response: Response
-    try {
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' }
-      if (settings.apiKey.trim() !== '') headers.Authorization = `Bearer ${settings.apiKey.trim()}`
-      response = await fetch(endpoint, {
-        method: 'POST',
-        credentials: 'omit',
-        signal: signal ? AbortSignal.any([AbortSignal.timeout(REQUEST_TIMEOUT_MS), signal]) : AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-        headers,
-        body: JSON.stringify({
-          model: settings.model,
-          messages: [
-            { role: 'system', content: `${SYSTEM_INSTRUCTION}${LOCAL_JSON_SUFFIX}` },
-            { role: 'user', content: buildPrompt(instruction, chunk) },
-          ],
-          temperature: 0,
-          max_tokens: LOCAL_MAX_OUTPUT_TOKENS,
-          stream: false,
-        }),
-      })
-    } catch (error) {
-      return errResult(networkError(error))
-    }
-    if (!response.ok) return errResult(await classifyHttpError(response, settings))
-
-    const parsedBody = await readJsonBody(response, settings.apiKey)
-    if (parsedBody.kind === 'error') return parsedBody
-    const envelope = chatEnvelopeSchema.safeParse(parsedBody.body)
-    if (!envelope.success) return badResponseResult('응답 형식을 알아볼 수 없습니다')
-    if (envelope.data.error?.message) {
-      return badResponseResult(`모델이 응답에 실패했습니다 (${errorDetail(envelope.data.error.message, settings.apiKey)})`)
-    }
-    const firstChoice = envelope.data.choices?.[0]
-    if (!firstChoice) return badResponseResult('응답에 choices가 없습니다')
-    if (firstChoice.finish_reason === 'length') return errResult({ kind: 'incomplete', status: 'length' })
-    const text = firstChoice.message?.content ?? ''
-    const usage = envelope.data.usage ? toTokenUsage(envelope.data.usage) : undefined
-    return validateScoresText(text, chunk, usage)
+    const result = await completeLocal(
+      settings,
+      { system: `${SYSTEM_INSTRUCTION}${LOCAL_JSON_SUFFIX}`, user: buildPrompt(instruction, chunk) },
+      { fetch, signal },
+    )
+    return result.kind === 'ok' ? validateScoresText(result.text, chunk, result.usage) : result
   }
 
   const scoreSplit = async (chunk: readonly ScoreItem[]): Promise<ScoreResult> => {

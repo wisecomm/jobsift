@@ -27,7 +27,18 @@ export type AiError =
   | { kind: 'server'; status: number }
   | { kind: 'incomplete'; status: string }
 
-export type ScoreResult = { kind: 'ok'; scores: PostingScore[]; usage?: TokenUsage } | { kind: 'error'; error: AiError }
+export type AiFailure = { kind: 'error'; error: AiError }
+
+export type ScoreResult = { kind: 'ok'; scores: PostingScore[]; usage?: TokenUsage } | AiFailure
+
+/** One prompt for a provider. `jsonSchema` is enforced where the provider supports it and only asked for elsewhere. */
+export interface TextRequest {
+  system: string
+  user: string
+  jsonSchema?: object
+}
+
+export type TextResult = { kind: 'ok'; text: string; usage?: TokenUsage } | AiFailure
 
 /** Scores one batch. Settings, instruction and transport are already bound by the caller. */
 export type ScoreFn = (items: ScoreItem[]) => Promise<ScoreResult>
