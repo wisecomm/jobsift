@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { cleanKeywordList } from '../engine/siteSettings'
 import type { SiteSettingsView } from '../shared/messages'
 import { runStatusLine, stopNoticeItems } from './format'
+import { siteKeywordTip } from './siteKeywordTips'
 import { orderedSiteList, SITES_TAB_LABEL, type SiteInfo } from './sites'
 
 interface Props {
@@ -123,6 +124,8 @@ function SiteRow({ site, state, isFirst, isLast, busy, canCollect, onToggle, onM
   const enabled = state.settings.enabledSites.includes(site.id)
   const run = state.runs[site.id]
   const resumableKeywords = state.resumableBySite?.[site.id] ?? []
+  const tip = siteKeywordTip(site.id)
+  const [tipOpen, setTipOpen] = useState(false)
   return (
     <li className="site-row" data-site={site.id}>
       <div className="site-head">
@@ -203,11 +206,58 @@ function SiteRow({ site, state, isFirst, isLast, busy, canCollect, onToggle, onM
                 적용
               </button>
             </form>
-            <small className="site-keywords-hint">
-              {savedKeywords.length > 0
-                ? '공통 키워드를 대체해 이 키워드로만 수집 중입니다. 비우고 적용하면 공통 키워드로 돌아갑니다.'
-                : '입력해 적용하면 공통 키워드를 대체해 이 사이트만 이 키워드로 수집합니다.'}
-            </small>
+            <div className="site-keywords-footer">
+              <small className="site-keywords-hint">
+                {savedKeywords.length > 0
+                  ? '공통 키워드를 대체해 이 키워드로만 수집 중입니다. 비우고 적용하면 공통 키워드로 돌아갑니다.'
+                  : '입력해 적용하면 공통 키워드를 대체해 이 사이트만 이 키워드로 수집합니다.'}
+              </small>
+              {tip && (
+                <button
+                  type="button"
+                  className="site-tip-btn"
+                  aria-expanded={tipOpen}
+                  onClick={() => setTipOpen((open) => !open)}
+                >
+                  <span aria-hidden="true">💡</span>
+                  <span>{tipOpen ? '적용 팁 닫기' : '적용 팁'}</span>
+                </button>
+              )}
+            </div>
+            {tip && tipOpen && (
+              <div className="site-tip-box" role="region" aria-label={tip.title}>
+                <div className="site-tip-head">
+                  <strong>{tip.title}</strong>
+                  <span className="site-tip-badge">{tip.fieldsNote}</span>
+                </div>
+                {tip.summary.map((line) => (
+                  <p key={line}>{line}</p>
+                ))}
+                {tip.ordered ? (
+                  <ol className="site-tip-list">
+                    {tip.steps.map((step) => (
+                      <li key={step}>{step}</li>
+                    ))}
+                  </ol>
+                ) : (
+                  <ul className="site-tip-list">
+                    {tip.steps.map((step) => (
+                      <li key={step}>{step}</li>
+                    ))}
+                  </ul>
+                )}
+                <div className="site-tip-fill">
+                  <span>예시 빠르게 넣기:</span>
+                  <button
+                    type="button"
+                    onClick={() => setKeywordsInput(tip.exampleKeywords)}
+                    disabled={busy}
+                  >
+                    + {tip.exampleKeywords}
+                  </button>
+                </div>
+              </div>
+            )}
           </dd>
         </div>
       </dl>

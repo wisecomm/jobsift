@@ -18,6 +18,7 @@ import {
   toggleSite,
 } from '../src/engine/siteSettings'
 import type { SiteSettings } from '../src/shared/types'
+import { siteKeywordTip } from '../src/page/siteKeywordTips'
 import { adapter as first } from './helpers'
 
 const ALL = ['jobkorea', 'second', 'third']
@@ -182,5 +183,19 @@ describe('per-site keywords override', () => {
     expect(keywordsBySiteChanged(parsed, { keywordsBySite: { second: ['연구원', ' 전자 '] } })).toBe(false)
     expect(keywordsBySiteChanged(parsed, { keywordsBySite: { second: ['전자'] } })).toBe(true)
     expect(keywordsBySiteChanged(parsed, {})).toBe(true)
+  })
+
+  it('provides README keyword tips for gojobs and linkedin only', () => {
+    const gojobsTip = siteKeywordTip('gojobs')
+    expect(gojobsTip?.title).toContain('나라일터')
+    expect(gojobsTip?.steps.length).toBe(4)
+    expect(gojobsTip?.exampleKeywords).toContain('정보통신')
+
+    const linkedinTip = siteKeywordTip('linkedin')
+    expect(linkedinTip?.title).toContain('링크드인')
+    expect(linkedinTip?.exampleKeywords).toContain('Software Engineer')
+
+    expect(siteKeywordTip('jobkorea')).toBeUndefined()
+    expect(siteKeywordTip('saramin')).toBeUndefined()
   })
 })
