@@ -65,9 +65,12 @@ export const DEFAULT_MAX_ITEMS = 2000
 /**
  * Search words a site starts with before the user has saved any site settings.
  * LinkedIn Korea lists mostly English titles, so the Korean shared keywords find little there.
+ * ALIO titles name the employment type more often than the job, and Work24 needs job names to avoid clerical postings.
  */
 export const DEFAULT_KEYWORDS_BY_SITE: Readonly<Record<string, readonly string[]>> = {
   linkedin: ['Developer', 'Software Engineer', 'Systems Engineer', 'IT Support'],
+  alio: ['기간제', '계약직', '비정규직', '대체인력', '임시직', '위촉', '촉탁'],
+  work24: ['개발자', '소프트웨어', '시스템 엔지니어', '서버', '정보보안'],
 }
 
 /** Only for a profile that has never saved site settings: once saved, an emptied keyword box stays empty. */

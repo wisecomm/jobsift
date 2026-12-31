@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { parseAdapter } from '../src/adapter/schema'
 import {
+  DEFAULT_KEYWORDS_BY_SITE,
   DEFAULT_MAX_ITEMS,
   defaultSiteMaxItems,
   hasOwnSiteKeywords,
@@ -38,6 +39,17 @@ describe('parseSiteSettings', () => {
       linkedin: ['Developer', 'Software Engineer', 'Systems Engineer', 'IT Support'],
     })
     expect(parseSiteSettings({ enabledSites: withLinkedin }, withLinkedin).keywordsBySite).toBeUndefined()
+  })
+
+  it('starts ALIO and Work24 with the keywords their tips suggest, leaving saved settings alone', () => {
+    const ids = [...ALL, 'alio', 'work24']
+    const fresh = parseSiteSettings(undefined, ids)
+    for (const id of ['alio', 'work24']) {
+      expect(siteKeywords(id, ['전산'], fresh)).toEqual(DEFAULT_KEYWORDS_BY_SITE[id])
+      expect(siteKeywordTip(id)?.exampleKeywords).toBe(DEFAULT_KEYWORDS_BY_SITE[id]?.join(', '))
+    }
+    expect(hasOwnSiteKeywords(fresh)).toBe(false)
+    expect(siteKeywords('alio', ['전산'], parseSiteSettings({ enabledSites: ids }, ids))).toEqual(['전산'])
   })
 
   it('does not count the shipped LinkedIn keywords as the user setting up a search', () => {
