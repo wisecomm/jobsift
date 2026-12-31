@@ -78,7 +78,9 @@ const htmlSelectors = z.object({
   }),
   modifiedMarker: z.string().min(1).optional(),
   locationPartsSelector: z.string().min(1).optional(),
-  normalizeLocation: z.enum(['default', 'linkedin']).default('default'),
+  normalizeLocation: z.enum(['default', 'linkedin', 'korean-address']).default('default'),
+  /** Matches location or employment text the site cut short ("서울 외 15"). Such a value is kept as unknown, not as its first entry. */
+  abbreviatedPattern: regexString.optional(),
   inferLocationFromCompany: z.boolean().default(false),
   careerSelector: z.string().min(1).optional(),
   employmentSelector: z.string().min(1).optional(),

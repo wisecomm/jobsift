@@ -2,8 +2,10 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { getAdapter } from '../src/adapter/registry'
+import { evaluate } from '../src/engine/evaluate'
 import { extractPage } from '../src/engine/extractPostings'
-import { inferRegionFromCompany, parseCareerText, parseDeadlineDate, parsePostedAtDate } from '../src/engine/htmlExtract'
+import { inferRegionFromCompany, normalizeKoreanAddress, parseCareerText, parseDeadlineDate, parsePostedAtDate } from '../src/engine/htmlExtract'
+import { criteria, posting } from './helpers'
 
 const fixture = (name: string) => fs.readFileSync(path.join(import.meta.dirname, 'fixtures', name), 'utf8')
 
@@ -133,5 +135,98 @@ describe('extractPage for gojobs fixtures', () => {
     const emptyHtml = '<table id="apmTbl"><tbody><tr><td class="emptyRow">자료가 없습니다.</td></tr></tbody></table>'
     expect(extractPage(gojobs, emptyHtml).postings).toEqual([])
     expect(() => extractPage(gojobs, '<html><body>error</body></html>')).toThrow(/gojobs/)
+  })
+})
+
+describe('normalizeKoreanAddress', () => {
+  it('shortens the province and keeps the city, county, or district', () => {
+    expect(normalizeKoreanAddress('충청북도 청주시 흥덕구 오송읍')).toEqual(['충북>청주시 흥덕구'])
+    expect(normalizeKoreanAddress('경기도 광주시 오포로')).toEqual(['경기>광주시'])
+    expect(normalizeKoreanAddress('세종특별자치시 한누리대로')).toEqual(['세종'])
+    expect(normalizeKoreanAddress('경남')).toEqual(['경남'])
+  })
+
+  it('lists both former regions for 전남광주통합특별시', () => {
+    expect(normalizeKoreanAddress('전남광주통합특별시 무안군 삼일로')).toEqual(['전남>무안군', '광주'])
+    expect(normalizeKoreanAddress('전남광주통합특별시 서구 상무대로')).toEqual(['광주>서구', '전남'])
+  })
+
+  it('passes the preferred-region filter under the short region names', () => {
+    const passes = (address: string, preferred: string) =>
+      evaluate(posting({ locations: normalizeKoreanAddress(address) }), criteria({ locations: [preferred] }), new Date('2026-11-14T00:00:00+09:00')).kind === 'pass'
+    expect(passes('충청북도 청주시 흥덕구', '충북')).toBe(true)
+    expect(passes('전남광주통합특별시 무안군', '광주')).toBe(true)
+    expect(passes('전남광주통합특별시 무안군', '전남')).toBe(true)
+    expect(passes('충청북도 청주시 흥덕구', '서울')).toBe(false)
+  })
+
+  it('treats a nationwide or missing place as unknown and keeps a place abroad', () => {
+    expect(normalizeKoreanAddress('전국')).toEqual([])
+    expect(normalizeKoreanAddress('')).toEqual([])
+    expect(normalizeKoreanAddress('해외')).toEqual(['해외'])
+  })
+})
+
+describe('extractPage for alio fixtures', () => {
+  const alio = getAdapter('alio')!
+
+  it('extracts every row with its title, region, and employment type', () => {
+    const page = extractPage(alio, fixture('alio-search-p2.html'))
+
+    expect(page.postings).toHaveLength(10)
+    expect(page.postings[1]).toEqual({
+      site: 'alio',
+      externalId: '308110',
+      title: '2026년 12월 기간제근로자 모집공고(간호직, 보건직, 사무직, 약무직, 기능직)',
+      company: '국민건강보험공단 일산병원',
+      locations: ['경기'],
+      career: { kind: 'unknown' },
+      jobTags: [],
+      postedAt: '2026-12-21T00:00:00+09:00',
+      deadline: '2027-01-04T23:59:59+09:00',
+      employmentTypes: ['contract'],
+      url: 'https://job.alio.go.kr/recruitview.do?idx=308110',
+    })
+  })
+
+  it('keeps an abbreviated region or employment type as unknown', () => {
+    const { postings } = extractPage(alio, fixture('alio-search-p2.html'))
+    expect(postings.find((p) => p.externalId === '308231')).toMatchObject({ locations: [], employmentTypes: ['contract'] })
+    expect(postings.find((p) => p.externalId === '308156')).toMatchObject({ locations: ['서울'], employmentTypes: [] })
+  })
+
+  it('returns no postings for the empty-result row and throws when the list is missing', () => {
+    expect(extractPage(alio, fixture('alio-search-empty.html')).postings).toEqual([])
+    expect(() => extractPage(alio, '<html><body>error</body></html>')).toThrow(/alio/)
+  })
+})
+
+describe('extractPage for work24 fixtures', () => {
+  const work24 = getAdapter('work24')!
+
+  it('extracts every row with its region, career, dates, and a complete detail link', () => {
+    const page = extractPage(work24, fixture('work24-search-p1.html'))
+
+    expect(page.postings).toHaveLength(10)
+    expect(page.totalPages).toBe(3)
+    expect(page.postings[0]).toEqual({
+      site: 'work24',
+      externalId: 'K180032612310012',
+      title: '사무행정/전산입력/사무보조 직원 모집',
+      company: '케이디피 주식회사',
+      locations: ['경기>화성시 만세구'],
+      career: { kind: 'any' },
+      jobTags: [],
+      postedAt: '2026-12-31T00:00:00+09:00',
+      deadline: '2027-02-27T23:59:59+09:00',
+      employmentTypes: [],
+      url: 'https://www.work24.go.kr/wk/a/b/1500/empDetailAuthView.do?wantedAuthNo=K180032612310012&infoTypeCd=VALIDATION&infoTypeGroup=tb_workinfoworknet',
+    })
+    expect(page.postings.find((p) => p.externalId === 'K120252612290011')?.career).toEqual({ kind: 'experienced', minYears: 1 })
+  })
+
+  it('returns no postings for an empty result and throws when the list is missing', () => {
+    expect(extractPage(work24, fixture('work24-search-empty.html')).postings).toEqual([])
+    expect(() => extractPage(work24, '<html><body>error</body></html>')).toThrow(/work24/)
   })
 })

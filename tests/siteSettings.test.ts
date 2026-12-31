@@ -185,7 +185,7 @@ describe('per-site keywords override', () => {
     expect(keywordsBySiteChanged(parsed, {})).toBe(true)
   })
 
-  it('provides README keyword tips for gojobs and linkedin only', () => {
+  it('provides README keyword tips only for sites whose search needs them', () => {
     const gojobsTip = siteKeywordTip('gojobs')
     expect(gojobsTip?.title).toContain('나라일터')
     expect(gojobsTip?.steps.length).toBe(4)
@@ -194,6 +194,9 @@ describe('per-site keywords override', () => {
     const linkedinTip = siteKeywordTip('linkedin')
     expect(linkedinTip?.title).toContain('링크드인')
     expect(linkedinTip?.exampleKeywords).toContain('Software Engineer')
+
+    expect(siteKeywordTip('alio')?.title).toContain('잡알리오')
+    expect(siteKeywordTip('work24')?.title).toContain('고용24')
 
     expect(siteKeywordTip('jobkorea')).toBeUndefined()
     expect(siteKeywordTip('saramin')).toBeUndefined()

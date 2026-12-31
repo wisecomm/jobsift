@@ -1,0 +1,49 @@
+{
+  "id": "work24",
+  "name": "고용24",
+  "homeUrl": "https://www.work24.go.kr",
+  "requiresLogin": false,
+  "postedAtPrecision": "date",
+  "version": 1,
+  "search": {
+    "urlTemplate": "https://www.work24.go.kr/wk/a/b/1200/retriveDtlEmpSrchList.do?srcKeyword={keyword}&keywordWantedTitle=Y&siteClcd=WORK&resultCnt=50&sortField=DATE&sortOrderBy=DESC&pageIndex={page}",
+    "firstPage": 1,
+    "pageSize": 50,
+    "maxPages": 40,
+    "requestDelayMs": 1500,
+    "params": []
+  },
+  "extract": {
+    "kind": "html-selectors",
+    "readySelector": "#contentArea",
+    "itemSelector": "#contentArea tr[id^=\"list\"]",
+    "totalCountSelector": ".txt_total",
+    "fields": {
+      "externalId": {
+        "selector": "a[data-emp-detail]",
+        "attr": "href",
+        "pattern": "wantedAuthNo=([A-Za-z0-9]+)"
+      },
+      "title": {
+        "selector": "a[data-emp-detail]"
+      },
+      "company": {
+        "selector": "a.cp_name"
+      },
+      "postedAt": {
+        "selector": "td:nth-child(3)",
+        "pattern": "등록일 : (\\d{4}-\\d{2}-\\d{2})"
+      },
+      "deadline": {
+        "selector": "td:nth-child(3)",
+        "pattern": "마감일 : ((?!2099)\\d{4}-\\d{2}-\\d{2})"
+      }
+    },
+    "locationPartsSelector": "li.site p",
+    "normalizeLocation": "korean-address",
+    "abbreviatedPattern": "\\s등$",
+    "careerSelector": "li.member span.item",
+    "inferEmploymentFromTitle": true
+  },
+  "postingUrlTemplate": "https://www.work24.go.kr/wk/a/b/1500/empDetailAuthView.do?wantedAuthNo={id}&infoTypeCd=VALIDATION&infoTypeGroup=tb_workinfoworknet"
+}

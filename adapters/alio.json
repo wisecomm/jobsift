@@ -1,0 +1,45 @@
+{
+  "id": "alio",
+  "name": "잡알리오",
+  "homeUrl": "https://job.alio.go.kr",
+  "requiresLogin": false,
+  "postedAtPrecision": "date",
+  "version": 1,
+  "search": {
+    "urlTemplate": "https://job.alio.go.kr/recruit.do?search_type=title&keyword={keyword}&order=REG_DATE&sort=DESC&pageSet=50&ing=2&pageNo={page}",
+    "firstPage": 1,
+    "pageSize": 50,
+    "maxPages": 40,
+    "requestDelayMs": 1500,
+    "params": []
+  },
+  "extract": {
+    "kind": "html-selectors",
+    "readySelector": "table.type_03",
+    "itemSelector": "table.type_03 tbody tr",
+    "emptyItemSelector": "td[colspan]",
+    "fields": {
+      "externalId": {
+        "selector": "input[name=\"idxs\"]",
+        "attr": "value"
+      },
+      "title": {
+        "selector": "td:nth-child(3)"
+      },
+      "company": {
+        "selector": "td:nth-child(4)"
+      },
+      "postedAt": {
+        "selector": "td:nth-child(7)"
+      },
+      "deadline": {
+        "selector": "td:nth-child(8)"
+      }
+    },
+    "locationPartsSelector": "td:nth-child(5)",
+    "normalizeLocation": "korean-address",
+    "employmentSelector": "td:nth-child(6)",
+    "abbreviatedPattern": "외\\s*\\d+$"
+  },
+  "postingUrlTemplate": "https://job.alio.go.kr/recruitview.do?idx={id}"
+}

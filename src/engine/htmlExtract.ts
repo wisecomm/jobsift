@@ -120,6 +120,20 @@ export function inferRegionFromCompany(company: string): string[] {
   return []
 }
 
+/** Normalizes a Korean address (e.g. `충청북도 청주시 흥덕구 …`) to `충북>청주시 흥덕구`, the form the region filter compares. */
+export function normalizeKoreanAddress(raw: string): string[] {
+  const address = collapseSpaces(raw)
+  if (address === '' || address === '전국') return []
+  const [head = '', city = '', district = ''] = address.split(' ')
+  // The merged 전남광주통합특별시 must pass a filter for either former region. Only 광주 had 구 directly below it.
+  const merged = city.endsWith('구') ? ['광주', '전남'] : ['전남', '광주']
+  const [region, ...others] = head.startsWith('전남광주') ? merged : inferRegionFromCompany(head)
+  if (region === undefined) return [address]
+  if (!/[시군구]$/.test(city)) return [region, ...others]
+  const sub = city.endsWith('시') && district.endsWith('구') ? `${city} ${district}` : city
+  return [`${region}>${sub}`, ...others]
+}
+
 function parseTotalPages(doc: HTMLElement, extract: HtmlSelectorsExtract, pageSize: number): number | null {
   if (!extract.totalCountSelector) return null
   const el = doc.querySelector(extract.totalCountSelector)
@@ -215,6 +229,9 @@ export function extractHtmlPage(adapter: SiteAdapter, extract: HtmlSelectorsExtr
     ? allItems.filter((item) => item.querySelector(extract.emptyItemSelector!) === null)
     : allItems
 
+  const abbreviated = extract.abbreviatedPattern ? new RegExp(extract.abbreviatedPattern) : null
+  const isAbbreviated = (text: string) => abbreviated?.test(text) ?? false
+
   const postings: JobPosting[] = []
   const modifiedIds = new Set<string>()
 
@@ -236,8 +253,9 @@ export function extractHtmlPage(adapter: SiteAdapter, extract: HtmlSelectorsExtr
     const locations = extract.locationPartsSelector
       ? (() => {
           const parts = item.querySelectorAll(extract.locationPartsSelector).map((el) => collapseSpaces(el.text)).filter(Boolean)
-          if (parts.length === 0) return []
+          if (parts.length === 0 || parts.some(isAbbreviated)) return []
           if (extract.normalizeLocation === 'linkedin') return normalizeLinkedinLocation(parts.join(', '))
+          if (extract.normalizeLocation === 'korean-address') return normalizeKoreanAddress(parts.join(' '))
           return [parts.join('>')]
         })()
       : extract.inferLocationFromCompany
@@ -248,14 +266,13 @@ export function extractHtmlPage(adapter: SiteAdapter, extract: HtmlSelectorsExtr
       ? parseCareerText(collapseSpaces(item.querySelector(extract.careerSelector)?.text ?? ''))
       : ({ kind: 'unknown' } as const)
 
+    const employmentLabels = extract.employmentSelector
+      ? item.querySelectorAll(extract.employmentSelector).map((el) => collapseSpaces(el.text)).filter(Boolean)
+      : []
     const employmentTypes = extract.employmentSelector
-      ? parseEmploymentText(
-          item
-            .querySelectorAll(extract.employmentSelector)
-            .map((el) => collapseSpaces(el.text))
-            .filter(Boolean)
-            .join(','),
-        )
+      ? employmentLabels.some(isAbbreviated)
+        ? []
+        : parseEmploymentText(employmentLabels.join(','))
       : extract.inferEmploymentFromTitle
         ? inferEmploymentFromTitle(title)
         : []

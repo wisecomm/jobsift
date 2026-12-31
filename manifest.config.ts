@@ -12,6 +12,8 @@ export default defineManifest({
     'https://www.gojobs.go.kr/*',
     'https://www.linkedin.com/*',
     'https://kr.linkedin.com/*',
+    'https://job.alio.go.kr/*',
+    'https://www.work24.go.kr/*',
     'https://generativelanguage.googleapis.com/*',
     'https://api.exaone.ai/*',
     'http://localhost/*',

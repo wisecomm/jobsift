@@ -38,6 +38,14 @@ describe('buildSearchUrl', () => {
     expect(url.searchParams.get('pageIndex')).toBe('3')
   })
 
+  it('asks alio for open postings and work24 for its own postings, both by title', () => {
+    const alio = new URL(buildSearchUrl(getAdapter('alio')!, criteria(), '전산', 2))
+    expect(Object.fromEntries(alio.searchParams)).toMatchObject({ keyword: '전산', search_type: 'title', ing: '2', pageNo: '2' })
+
+    const work24 = new URL(buildSearchUrl(getAdapter('work24')!, criteria(), '전산', 2))
+    expect(Object.fromEntries(work24.searchParams)).toMatchObject({ srcKeyword: '전산', keywordWantedTitle: 'Y', siteClcd: 'WORK', pageIndex: '2' })
+  })
+
   it('builds linkedin search URLs with zero-based offset pagination and career filter', () => {
     const linkedin = getAdapter('linkedin')!
     const page0 = new URL(buildSearchUrl(linkedin, criteria({ career: 'any' }), '개발', 0))

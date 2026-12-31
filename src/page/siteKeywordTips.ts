@@ -38,6 +38,30 @@ export const SITE_KEYWORD_TIPS: Readonly<Record<string, SiteKeywordTip>> = {
     ],
     exampleKeywords: 'Software Engineer, IT Support, Backend Developer',
   },
+  alio: {
+    title: '잡알리오 전용 키워드 정하는 법',
+    fieldsNote: '목록 정보: 제목 · 기관명 · 지역 · 고용형태 · 등록일 · 마감일',
+    summary: [
+      '진행중인 공고를 제목으로만 검색합니다. 근무지가 "서울 외 15"처럼 줄여 나온 공고는 지역을 알 수 없는 것으로 보고 지역 필터에서 빼지 않습니다.',
+    ],
+    ordered: false,
+    steps: [
+      '"제2차 직원 채용 공고"처럼 직무 이름이 없는 제목이 많습니다. 받고 싶은 공고의 제목을 잡알리오에서 직접 확인하고, 제목에 실제로 들어 있는 낱말을 입력합니다.',
+    ],
+    exampleKeywords: '전산, IT, 정보보호',
+  },
+  work24: {
+    title: '고용24 전용 키워드 정하는 법',
+    fieldsNote: '목록 정보: 제목 · 회사 · 지역 · 경력 · 등록일 · 마감일',
+    summary: [
+      '고용24에 직접 등록된 공고만 제목으로 검색합니다. 다른 채용 사이트에서 넘어온 공고는 받지 않습니다. 고용형태는 제목에 있을 때만 알 수 있습니다.',
+    ],
+    ordered: false,
+    steps: [
+      '"전산"처럼 넓은 낱말은 전산입력·사무보조 공고까지 함께 나옵니다. "전산관리", "시스템 운영"처럼 직무 이름에 가깝게 적는 편이 좋습니다.',
+    ],
+    exampleKeywords: '전산관리, 시스템 운영, 유지보수',
+  },
 }
 
 export const siteKeywordTip = (siteId: string): SiteKeywordTip | undefined => SITE_KEYWORD_TIPS[siteId]

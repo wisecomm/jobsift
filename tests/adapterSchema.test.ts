@@ -46,8 +46,8 @@ describe('parseAdapter', () => {
 
 describe('adapter registry', () => {
   it('parses every bundled adapter with a unique id', () => {
-    expect(adapterIds).toEqual(['jobkorea', 'saramin', 'gojobs', 'linkedin'])
-    expect(adapters).toHaveLength(4)
+    expect(adapterIds).toEqual(['jobkorea', 'saramin', 'gojobs', 'linkedin', 'alio', 'work24'])
+    expect(adapters).toHaveLength(6)
     expect(new Set(adapterIds).size).toBe(adapterIds.length)
   })
 
