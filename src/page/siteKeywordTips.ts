@@ -48,7 +48,7 @@ export const SITE_KEYWORD_TIPS: Readonly<Record<string, SiteKeywordTip>> = {
     steps: [
       '"제2차 직원 채용 공고"처럼 직무 이름이 없는 제목이 많습니다. 받고 싶은 공고의 제목을 잡알리오에서 직접 확인하고, 제목에 실제로 들어 있는 낱말을 입력합니다.',
     ],
-    exampleKeywords: '전산, IT, 정보보호',
+    exampleKeywords: '전산, 개발, 정보보안, 정보통신, IT, ICT',
   },
   work24: {
     title: '고용24 전용 키워드 정하는 법',
@@ -58,9 +58,9 @@ export const SITE_KEYWORD_TIPS: Readonly<Record<string, SiteKeywordTip>> = {
     ],
     ordered: false,
     steps: [
-      '"전산"처럼 넓은 낱말은 전산입력·사무보조 공고까지 함께 나옵니다. "전산관리", "시스템 운영"처럼 직무 이름에 가깝게 적는 편이 좋습니다.',
+      '"전산"은 전산입력·사무보조 공고가, "IT"·"디지털"·"네트워크"는 관련 없는 공고가 많이 섞입니다. "개발자", "시스템 엔지니어"처럼 직무 이름으로 적는 편이 좋습니다.',
     ],
-    exampleKeywords: '전산관리, 시스템 운영, 유지보수',
+    exampleKeywords: '개발자, 소프트웨어, 시스템 엔지니어, 서버, 정보보안',
   },
 }
 

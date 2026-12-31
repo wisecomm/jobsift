@@ -292,6 +292,15 @@ describe('runCollection with AI on', () => {
     expect((await store.getCollectState('jobkorea', '전산'))?.resume).toBeUndefined()
   })
 
+  it('reaches further back on the first collection of a site with a longer lookback', async () => {
+    const pages = { [pageUrl('전산', 1)]: fakePage([{ id: 'old', createdAt: hoursAgo(24 * 20) }, { id: 'older', createdAt: hoursAgo(24 * 40) }], 1) }
+
+    expect((await runCollection(adapter, criteria(), await freshStore(), site(pages).deps(NOW))).saved).toBe(0)
+    const store = await freshStore()
+    await runCollection({ ...adapter, initialLookbackDays: 30 }, criteria(), store, site(pages).deps(NOW))
+    expect((await store.listPostings()).map((p) => p.externalId)).toEqual(['old'])
+  })
+
   it('rescans past the postings an aborted run saved, so the pages it never reached are not lost', async () => {
     const store = await freshStore()
     const earlier = new Date(NOW.getTime() - 72 * 3600_000)

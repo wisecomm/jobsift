@@ -96,6 +96,8 @@ export const siteAdapterSchema = z.object({
   homeUrl: z.string().url(),
   requiresLogin: z.boolean(),
   postedAtPrecision: z.enum(['datetime', 'date']).default('datetime'),
+  /** How far back a keyword's first collection reaches. Longer for sites whose postings stay open for weeks. */
+  initialLookbackDays: z.number().int().positive().default(7),
   version: z.number().int().positive(),
   search: z.object({
     urlTemplate: z

@@ -4,6 +4,7 @@
   "homeUrl": "https://job.alio.go.kr",
   "requiresLogin": false,
   "postedAtPrecision": "date",
+  "initialLookbackDays": 30,
   "version": 1,
   "search": {
     "urlTemplate": "https://job.alio.go.kr/recruit.do?search_type=title&keyword={keyword}&order=REG_DATE&sort=DESC&pageSet=50&ing=2&pageNo={page}",

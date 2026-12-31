@@ -8,7 +8,6 @@ import { evaluate } from './evaluate'
 import { toDiscardRecords, toPendingPosting, toStoredPosting } from './postingRecords'
 
 const DEADLINE_LESS_DISCARD_DAYS = 60
-const INITIAL_LOOKBACK_DAYS = 7
 
 export interface RunDeps {
   fetchHtml: (url: string) => Promise<string>
@@ -96,7 +95,7 @@ export async function runCollection(
 
   // 1. 사이트 사전 정리 및 수집 기준 로드
   const { expiredMarked, knownIds, cutoffs, neverCollected, statesByKeyword } = await prepareSite(store, site, requestedKeywords, now)
-  const defaultCutoff = new Date(now.getTime() - INITIAL_LOOKBACK_DAYS * DAY_MS)
+  const defaultCutoff = new Date(now.getTime() - adapter.initialLookbackDays * DAY_MS)
 
   const targetKeywords = continueFromCap
     ? requestedKeywords.filter((k) => statesByKeyword.get(k)?.resume !== undefined)

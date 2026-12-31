@@ -4,6 +4,7 @@
   "homeUrl": "https://www.work24.go.kr",
   "requiresLogin": false,
   "postedAtPrecision": "date",
+  "initialLookbackDays": 30,
   "version": 1,
   "search": {
     "urlTemplate": "https://www.work24.go.kr/wk/a/b/1200/retriveDtlEmpSrchList.do?srcKeyword={keyword}&keywordWantedTitle=Y&siteClcd=WORK&resultCnt=50&sortField=DATE&sortOrderBy=DESC&pageIndex={page}",
