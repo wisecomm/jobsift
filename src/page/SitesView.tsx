@@ -14,6 +14,7 @@ interface Props {
   onMove: (id: string, direction: 'up' | 'down') => Promise<void>
   onUpdateMaxItems: (id: string, maxItems: number) => Promise<void>
   onUpdateKeywords: (id: string, keywords: string[]) => Promise<void>
+  onUpdateScoringGuide: (id: string, guide: string) => Promise<void>
   onCollectSite: (id: string) => void
   onContinueSite?: (id: string, keyword?: string) => void
 }
@@ -21,7 +22,7 @@ interface Props {
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 const parseKeywordsInput = (text: string) => cleanKeywordList(text.split(','))
 
-export function SitesView({ state, busy, canCollect, onToggle, onMove, onUpdateMaxItems, onUpdateKeywords, onCollectSite, onContinueSite }: Props) {
+export function SitesView({ state, busy, canCollect, onToggle, onMove, onUpdateMaxItems, onUpdateKeywords, onUpdateScoringGuide, onCollectSite, onContinueSite }: Props) {
   const [message, setMessage] = useState<string | null>(null)
   const ordered = orderedSiteList(state.settings.siteOrder)
   const availableCount = ordered.filter((site) => site.availability === 'available').length
@@ -52,6 +53,7 @@ export function SitesView({ state, busy, canCollect, onToggle, onMove, onUpdateM
             onMove={(id, direction) => void runAction(() => onMove(id, direction))}
             onUpdateMaxItems={(id, maxItems) => void runAction(() => onUpdateMaxItems(id, maxItems))}
             onUpdateKeywords={(id, keywords) => void runAction(() => onUpdateKeywords(id, keywords))}
+            onUpdateScoringGuide={(id, guide) => void runAction(() => onUpdateScoringGuide(id, guide))}
             onCollectSite={onCollectSite}
             onContinueSite={onContinueSite}
           />
@@ -76,9 +78,46 @@ interface RowProps extends Pick<Props, 'busy' | 'canCollect' | 'onCollectSite' |
   onMove: (id: string, direction: 'up' | 'down') => void
   onUpdateMaxItems: (id: string, maxItems: number) => void
   onUpdateKeywords: (id: string, keywords: string[]) => void
+  onUpdateScoringGuide: (id: string, guide: string) => void
 }
 
-function SiteRow({ site, state, isFirst, isLast, busy, canCollect, onToggle, onMove, onUpdateMaxItems, onUpdateKeywords, onCollectSite, onContinueSite }: RowProps) {
+function ScoringGuideField({ siteName, saved, busy, onSave }: { siteName: string; saved: string; busy: boolean; onSave: (guide: string) => void }) {
+  const [text, setText] = useState(saved)
+  useEffect(() => setText(saved), [saved])
+  const changed = text.trim() !== saved
+  return (
+    <div className="site-keywords-row">
+      <dt>전용 채점 기준</dt>
+      <dd>
+        <form
+          className="site-keywords"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (changed) onSave(text)
+          }}
+        >
+          <textarea
+            rows={3}
+            aria-label={`${siteName} 전용 채점 기준`}
+            value={text}
+            placeholder="비우면 조건 설정의 내가 원하는 일과 추가 내용으로 채점 · 예: 직무와 상관없이 기간제, 계약직 공고를 70점 이상으로 평가해 주세요."
+            onChange={(e) => setText(e.target.value)}
+          />
+          <button type="submit" disabled={busy || !changed}>
+            적용
+          </button>
+        </form>
+        <small className="site-keywords-hint">
+          {saved !== ''
+            ? '이 사이트의 공고는 이 글로만 채점합니다. "내가 원하는 일"과 "추가 내용"은 쓰지 않습니다. 비우고 적용하면 공통 기준으로 돌아갑니다.'
+            : '입력해 적용하면 "내가 원하는 일"과 "추가 내용" 대신 이 글로 이 사이트의 공고를 채점합니다.'}
+        </small>
+      </dd>
+    </div>
+  )
+}
+
+function SiteRow({ site, state, isFirst, isLast, busy, canCollect, onToggle, onMove, onUpdateMaxItems, onUpdateKeywords, onUpdateScoringGuide, onCollectSite, onContinueSite }: RowProps) {
   const link = (
     <a href={site.homeUrl} target="_blank" rel="noopener noreferrer">
       {site.homeUrl}
@@ -260,6 +299,12 @@ function SiteRow({ site, state, isFirst, isLast, busy, canCollect, onToggle, onM
             )}
           </dd>
         </div>
+        <ScoringGuideField
+          siteName={site.name}
+          saved={state.settings.scoringGuideBySite?.[site.id] ?? ''}
+          busy={busy}
+          onSave={(guide) => onUpdateScoringGuide(site.id, guide)}
+        />
       </dl>
       {run?.result.kind === 'ok' &&
         stopNoticeItems(run.result.summary).map((item) => (

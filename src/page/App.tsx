@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { AiInput } from '../ai/settings'
-import { hasOwnSiteKeywords, LAST_SITE_MESSAGE, moveSite, setSiteKeywords, setSiteMaxItems, toggleSite } from '../engine/siteSettings'
+import { hasOwnSiteKeywords, LAST_SITE_MESSAGE, moveSite, setSiteKeywords, setSiteMaxItems, setSiteScoringGuide, toggleSite } from '../engine/siteSettings'
 import type { SiteSettingsView } from '../shared/messages'
 import type { AiSettingsView, AiUsageRecord, CollectionReport, PostingKey, PostingPatch, ScoringSummary, SearchCriteria, StoredPosting } from '../shared/types'
 import { send, updatePosting } from './api'
@@ -165,6 +165,7 @@ export function App() {
       siteOrder: next.siteOrder,
       maxItemsBySite: next.maxItemsBySite,
       keywordsBySite: next.keywordsBySite ?? {},
+      scoringGuideBySite: next.scoringGuideBySite ?? {},
     })
     setSites({ ...sites, settings })
   }
@@ -190,6 +191,12 @@ export function App() {
   async function updateSiteKeywords(id: string, keywords: string[]) {
     if (!sites) return
     await persistSiteSettings(setSiteKeywords(sites.settings, id, keywords))
+    await refresh()
+  }
+
+  async function updateSiteScoringGuide(id: string, guide: string) {
+    if (!sites) return
+    await persistSiteSettings(setSiteScoringGuide(sites.settings, id, guide))
     await refresh()
   }
 
@@ -388,6 +395,7 @@ export function App() {
                 onMove={moveSiteOrder}
                 onUpdateMaxItems={updateSiteMaxItems}
                 onUpdateKeywords={updateSiteKeywords}
+                onUpdateScoringGuide={updateSiteScoringGuide}
                 onCollectSite={(id) => void collectSite(id)}
                 onContinueSite={(id, keyword) => void continueCollect(id, keyword)}
               />

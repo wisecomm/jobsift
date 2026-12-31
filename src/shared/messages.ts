@@ -42,6 +42,7 @@ export type Request =
       siteOrder?: string[]
       maxItemsBySite?: Record<string, number>
       keywordsBySite?: Record<string, string[]>
+      scoringGuideBySite?: Record<string, string>
     }
   /** Without `site`, every enabled site; with it, that site only. When `continueFromCap`, resumes from saved page-cap cursor. */
   | { type: 'collect'; site?: string; keyword?: string; continueFromCap?: boolean }

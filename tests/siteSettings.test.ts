@@ -9,9 +9,11 @@ import {
   loadSiteSettings,
   moveSite,
   parseSiteSettings,
+  scoringGuidesChanged,
   selectAdaptersForRun,
   setSiteKeywords,
   setSiteMaxItems,
+  setSiteScoringGuide,
   siteKeywords,
   siteKeywordsOverride,
   siteMaxItems,
@@ -195,6 +197,16 @@ describe('per-site keywords override', () => {
     expect(keywordsBySiteChanged(parsed, { keywordsBySite: { second: ['연구원', ' 전자 '] } })).toBe(false)
     expect(keywordsBySiteChanged(parsed, { keywordsBySite: { second: ['전자'] } })).toBe(true)
     expect(keywordsBySiteChanged(parsed, {})).toBe(true)
+  })
+
+  it('keeps a trimmed scoring guide per site and drops it once emptied', () => {
+    const plain = parseSiteSettings({ enabledSites: ALL }, ALL)
+    const guided = setSiteScoringGuide(plain, 'second', '  비정규직을 원합니다.  ')
+    expect(guided.scoringGuideBySite).toEqual({ second: '비정규직을 원합니다.' })
+    expect(parseSiteSettings(guided, ALL)).toEqual(guided)
+    expect(scoringGuidesChanged(plain, guided)).toBe(true)
+    expect(scoringGuidesChanged(guided, setSiteScoringGuide(guided, 'second', '비정규직을 원합니다.'))).toBe(false)
+    expect(setSiteScoringGuide(guided, 'second', ' ')).toEqual(plain)
   })
 
   it('provides README keyword tips only for sites whose search needs them', () => {

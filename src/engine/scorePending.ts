@@ -9,6 +9,8 @@ import { toDiscardRecords, toStoredPosting } from './postingRecords'
 
 export interface ScoringDeps {
   score: ScoreFn
+  /** A site's own scoring text. Postings under different texts never share a request. */
+  guideFor?: (site: string) => string | undefined
   /** Called before every request; resolves once the rate-limit gap has passed. */
   pace: () => Promise<void>
   minScore: number
@@ -37,23 +39,42 @@ export interface ScoringPass {
 const queueOrder = (a: PendingPosting, b: PendingPosting) =>
   a.queuedAt.localeCompare(b.queuedAt) || a.site.localeCompare(b.site) || a.externalId.localeCompare(b.externalId, undefined, { numeric: true })
 
+interface ScoringBatch {
+  guide: string | undefined
+  items: PendingPosting[]
+}
+
+function toBatches(queue: readonly PendingPosting[], size: number, guideFor?: (site: string) => string | undefined): ScoringBatch[] {
+  const groups = new Map<string | undefined, PendingPosting[]>()
+  for (const item of queue) {
+    const guide = guideFor?.(item.site)
+    const group = groups.get(guide)
+    if (group) group.push(item)
+    else groups.set(guide, [item])
+  }
+  const batches: ScoringBatch[] = []
+  for (const [guide, items] of groups) {
+    for (let start = 0; start < items.length; start += size) batches.push({ guide, items: items.slice(start, start + size) })
+  }
+  return batches
+}
+
 /**
  * Drains the pending queue of every site batch by batch, so the batch size and request gap hold across sites. Each batch is committed as it finishes, and the first failed batch
  * ends the pass with the rest still queued, so there is no retry loop to burn the user's quota.
  */
-export async function scorePending(store: Store, { score, pace, minScore, now, batchSize, onUsage, signal, onProgress, onBatchCommitted }: ScoringDeps): Promise<ScoringPass> {
+export async function scorePending(store: Store, { score, guideFor, pace, minScore, now, batchSize, onUsage, signal, onProgress, onBatchCommitted }: ScoringDeps): Promise<ScoringPass> {
   const queue = (await store.listPending()).sort(queueOrder)
   const pass: ScoringPass = { scored: 0, kept: 0, lowScore: 0, pendingLeft: queue.length, error: null }
   const nowIso = now.toISOString()
   const step = Math.max(1, Math.trunc(batchSize ?? BATCH_SIZE))
 
-  for (let start = 0; start < queue.length; start += step) {
+  for (const { guide, items: batch } of toBatches(queue, step, guideFor)) {
     if (signal?.aborted) break
-    const batch = queue.slice(start, start + step)
     onProgress?.({ scored: pass.scored, total: queue.length })
     await pace()
     if (signal?.aborted) break
-    const result = await score(toScoreItems(batch))
+    const result = await score(toScoreItems(batch), guide)
     if (signal?.aborted && result.kind !== 'ok') break
     if (result.kind === 'error') {
       pass.error = result.error

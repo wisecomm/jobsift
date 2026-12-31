@@ -208,6 +208,8 @@ export interface SiteSettings {
   maxItemsBySite?: Record<string, number>
   /** Per-site keyword override. When omitted or empty, uses `criteria.keywords`. */
   keywordsBySite?: Record<string, string[]>
+  /** Per-site scoring text. When omitted, the site is scored by the shared description and extra. */
+  scoringGuideBySite?: Record<string, string>
 }
 
 export type SiteRunResult = { kind: 'ok'; summary: CollectionSummary } | { kind: 'error'; message: string }

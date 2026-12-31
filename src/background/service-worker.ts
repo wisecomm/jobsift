@@ -29,6 +29,7 @@ import { scorePending, toScoringSummary, type ScoringDeps } from '../engine/scor
 import { addSiteRunUsage, clearSiteRuns, loadSiteRuns, recordSiteRuns } from '../engine/siteRuns'
 import {
   keywordsBySiteChanged,
+  scoringGuidesChanged,
   LAST_SITE_MESSAGE,
   loadSiteSettings,
   parseSiteSettings,
@@ -147,6 +148,7 @@ async function scoringDeps(
   if (!aiEnabled(ai)) return undefined
   const provider = resolvedProvider(ai)
   const instruction = buildInstruction(criteria)
+  const { scoringGuideBySite } = await loadSiteSettings(chrome.storage.local, adapterIds)
   return {
     minScore: ai.minScore,
     now: new Date(),
@@ -156,9 +158,10 @@ async function scoringDeps(
     signal: options?.signal,
     onProgress: ({ scored, total }) => options?.onProgress?.(`AI 채점 중 (${scored}/${total}건)…`),
     onBatchCommitted: options?.onBatchCommitted,
-    score: async (items) => {
+    guideFor: (site) => scoringGuideBySite?.[site],
+    score: async (items, siteGuide) => {
       try {
-        return await scoreWithProvider(ai, instruction, items, { fetch: (url, init) => fetch(url, init), signal: options?.signal })
+        return await scoreWithProvider(ai, siteGuide ?? instruction, items, { fetch: (url, init) => fetch(url, init), signal: options?.signal })
       } finally {
         pace.mark()
       }
@@ -358,11 +361,12 @@ async function handle(request: Request, onProgress?: (text: string) => void, onC
           siteOrder: request.siteOrder ?? current.siteOrder,
           maxItemsBySite: request.maxItemsBySite ?? current.maxItemsBySite,
           keywordsBySite: request.keywordsBySite !== undefined ? request.keywordsBySite : current.keywordsBySite,
+          scoringGuideBySite: request.scoringGuideBySite ?? current.scoringGuideBySite,
         },
         adapterIds,
       )
       await storeSiteSettings(chrome.storage.local, settings)
-      if (keywordsBySiteChanged(current, settings)) {
+      if (keywordsBySiteChanged(current, settings) || scoringGuidesChanged(current, settings)) {
         activeAbort?.abort()
         await exclusive(async () => {
           const [store, criteria, ai] = await Promise.all([storePromise, readCriteria(), loadAiSettings(chrome.storage.local)])

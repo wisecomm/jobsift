@@ -10,6 +10,7 @@ const rawSchema = z.object({
   siteOrder: z.array(z.string()).optional(),
   maxItemsBySite: z.record(z.string(), z.number()).optional(),
   keywordsBySite: z.record(z.string(), z.array(z.string())).optional(),
+  scoringGuideBySite: z.record(z.string(), z.string()).optional(),
 })
 
 function normalizeOrder(rawOrder: readonly string[], availableIds: readonly string[]): string[] {
@@ -58,6 +59,14 @@ function normalizeKeywordsBySite(
     if (keywords.length > 0) cleaned[id] = keywords
   }
   return Object.keys(cleaned).length > 0 ? cleaned : undefined
+}
+
+function normalizeScoringGuides(raw: Record<string, string> | undefined, availableIds: readonly string[]): Record<string, string> | undefined {
+  const known = new Set(availableIds)
+  const entries = Object.entries(raw ?? {})
+    .map(([id, text]) => [id, text.trim()] as const)
+    .filter(([id, text]) => known.has(id) && text !== '')
+  return entries.length > 0 ? Object.fromEntries(entries) : undefined
 }
 
 export const DEFAULT_MAX_ITEMS = 2000
@@ -124,12 +133,14 @@ export function parseSiteSettings(raw: unknown, availableIds: readonly string[])
   const enabledSites = siteOrder.filter((id) => enabledSet.has(id))
   const maxItemsBySite = normalizeMaxItems(parsed.data.maxItemsBySite, availableIds)
   const keywordsBySite = normalizeKeywordsBySite(parsed.data.keywordsBySite, availableIds)
+  const scoringGuideBySite = normalizeScoringGuides(parsed.data.scoringGuideBySite, availableIds)
   const base: SiteSettings =
     enabledSites.length > 0 ? { enabledSites, siteOrder } : { enabledSites: [...siteOrder], siteOrder }
   return {
     ...base,
     ...(maxItemsBySite ? { maxItemsBySite } : {}),
     ...(keywordsBySite ? { keywordsBySite } : {}),
+    ...(scoringGuideBySite ? { scoringGuideBySite } : {}),
   }
 }
 
@@ -180,6 +191,20 @@ export function setSiteKeywords(settings: SiteSettings, id: string, keywords: re
   const { keywordsBySite: _dropped, ...rest } = settings
   return Object.keys(nextMap).length > 0 ? { ...rest, keywordsBySite: nextMap } : rest
 }
+
+export function setSiteScoringGuide(settings: SiteSettings, id: string, guide: string): SiteSettings {
+  const { scoringGuideBySite, ...rest } = settings
+  const next = normalizeScoringGuides({ ...scoringGuideBySite, [id]: guide }, settings.siteOrder)
+  return next ? { ...rest, scoringGuideBySite: next } : rest
+}
+
+export const scoringGuidesChanged = (
+  before: Pick<SiteSettings, 'siteOrder' | 'scoringGuideBySite'>,
+  after: Pick<SiteSettings, 'siteOrder' | 'scoringGuideBySite'>,
+): boolean =>
+  [...new Set([...before.siteOrder, ...after.siteOrder])].some(
+    (id) => (before.scoringGuideBySite?.[id] ?? '') !== (after.scoringGuideBySite?.[id] ?? ''),
+  )
 
 const canonicalKeywordsBySite = (settings: Pick<SiteSettings, 'keywordsBySite'>): string =>
   JSON.stringify(

@@ -41,4 +41,5 @@ export interface TextRequest {
 export type TextResult = { kind: 'ok'; text: string; usage?: TokenUsage } | AiFailure
 
 /** Scores one batch. Settings, instruction and transport are already bound by the caller. */
-export type ScoreFn = (items: ScoreItem[]) => Promise<ScoreResult>
+/** `siteGuide` replaces the shared scoring text for this batch. */
+export type ScoreFn = (items: ScoreItem[], siteGuide?: string) => Promise<ScoreResult>

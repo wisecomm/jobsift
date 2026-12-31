@@ -74,6 +74,24 @@ describe('scorePending', () => {
     expect(log).toEqual(['pace', 'score#1(10)', 'pace', 'score#2(10)', 'pace', 'score#3(5)'])
   })
 
+  it('scores a site with its own guide apart from the sites on the shared text', async () => {
+    const store = await freshStore()
+    for (let i = 1; i <= 6; i++) await store.putPending({ ...pending(i), site: i % 2 === 0 ? 'alio' : 'jobkorea' })
+    const seen: [string | undefined, string[]][] = []
+    const score: ScoreFn = async (items, guide) => {
+      seen.push([guide, items.map((item) => item.title)])
+      return { kind: 'ok', scores: items.map((item) => ({ index: item.index, score: guide ? 90 : 10, reason: '' })) }
+    }
+    const pass = await scorePending(store, { ...deps([], score), guideFor: (site) => (site === 'alio' ? '비정규직' : undefined) })
+
+    expect(seen).toEqual([
+      [undefined, ['공고 1', '공고 3', '공고 5']],
+      ['비정규직', ['공고 2', '공고 4', '공고 6']],
+    ])
+    expect(pass).toMatchObject({ scored: 6, kept: 3, lowScore: 3, pendingLeft: 0 })
+    expect((await store.listPostings()).map((p) => p.site)).toEqual(['alio', 'alio', 'alio'])
+  })
+
   it('commits each batch as it finishes', async () => {
     const store = await queued(25)
     const log: string[] = []
