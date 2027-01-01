@@ -1067,13 +1067,9 @@ textarea {
   align-items: flex-start;
 }
 
-.site-row.planned {
+.site-row.link-only {
   background: transparent;
   border-style: dashed;
-}
-
-.site-row.planned h3 {
-  color: var(--muted);
 }
 
 .site-head {

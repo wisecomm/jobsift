@@ -123,20 +123,16 @@ function SiteRow({ site, state, isFirst, isLast, busy, canCollect, onToggle, onM
       {site.homeUrl}
     </a>
   )
-  if (site.availability === 'planned') {
+  if (site.availability === 'link') {
     return (
-      <li className="site-row planned" data-site={site.id}>
+      <li className="site-row link-only" data-site={site.id}>
         <div className="site-head">
           <h3>
-            {site.name} <span className="state">준비 중</span>
+            {site.name} <span className="state">바로가기만</span>
           </h3>
-          <label className="switch">
-            <input type="checkbox" checked={false} disabled />
-            <span className="track" aria-hidden="true" />
-            <span className="switch-label">{site.name} 사용</span>
-          </label>
         </div>
         <p className="site-url">{link}</p>
+        <p className="hint">{site.note}</p>
       </li>
     )
   }
